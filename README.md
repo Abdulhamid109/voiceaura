@@ -125,8 +125,8 @@ flowchart TB
 
 VoiceAura is being developed incrementally, starting with the fundamental communication infrastructure.
 
-- [ ] Build the initial Next.js application.
-- [ ] Implement user authentication.
+- [x] Build the initial Next.js application.
+- [x] Implement user authentication.
 - [ ] Establish WebRTC audio communication.
 - [ ] Implement signaling and call management.
 - [ ] Develop the custom media gateway.
