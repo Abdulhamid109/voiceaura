@@ -6,9 +6,9 @@ import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/
 import { createSocket } from '@/utils/socket';
 import { Phone, Send, Video } from 'lucide-react';
 import { useParams, useRouter } from 'next/navigation'
-import React, { Suspense, useEffect, useRef, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 // import crypto from "crypto";
-import { Socket } from 'socket.io-client';
+// import { Socket } from 'socket.io-client';
 
 const Page = () => {
     const { id } = useParams();
@@ -18,9 +18,7 @@ const Page = () => {
     const [email, setEmail] = useState<string>("");
     const [name, setName] = useState<string>("");
     const [roomName, setRoomName] = useState<string>("");
-    const [roomID, setRoomID] = useState<string>("");
     const router = useRouter();
-    const socketRef = useRef<Socket | null>(null);
 
     const UIDValidation = async () => {
         try {
@@ -79,47 +77,52 @@ const Page = () => {
 //     return `${slug}-${hash}`;
 // }
 
-const JoinMeeting = async (roomId) => {
-    try {
-        const socket = createSocket();
+// const JoinMeeting = async (roomId) => {
+//     try {
+//         const socket = createSocket();
 
-        socketRef.current = socket;
+//         socketRef.current = socket;
 
-        // Wait for the actual Socket.IO connection
-        // await new Promise<void>((resolve, reject) => {
-        //     socket.once("connect", () => resolve());
-        //     socket.once("connect_error", reject);
+//         // Wait for the actual Socket.IO connection
+//         // await new Promise<void>((resolve, reject) => {
+//         //     socket.once("connect", () => resolve());
+//         //     socket.once("connect_error", reject);
 
-        // });
-        socket.connect();
-        socket.on("connect", () => {
-                console.log("Connected to signalling server!");
-                console.log("Socket ID:", socket.id);
+//         // });
+//         socket.connect();
+//         socket.on("connect", () => {
+//                 console.log("Connected to signalling server!");
+//                 console.log("Socket ID:", socket.id);
 
 
-                console.log("Connected:", socket.id);
-                console.log("Room ID:", roomId);
+//                 console.log("Connected:", socket.id);
+//                 console.log("Room ID:", roomId);
                 
                         
-                        // const roomId = Math.random().toString(36).slice(2, 10);
-                        // const roomId = await roomIdFromName(roomName);
+//                         // const roomId = Math.random().toString(36).slice(2, 10);
+//                         // const roomId = await roomIdFromName(roomName);
                 
                 
-                        // Register response listener before joining
-                        socket.once("room-joined", (data) => {
-                            console.log("Successfully joined:", data);
-                            setRoomID(roomId);
-                        });
-                
-                        socket.emit("join-room", { "roomID":roomId });
-            });
+//                         socket.emit("join-room", { "roomID":roomId });
+//                         // Register response listener before joining
+//                         socket.once("room-joined", (data) => {
+//                             console.log("Successfully joined:", data);
+//                             setRoomID(roomId);
+//                         });
 
-            // listen the notification of the users joining into the room
+//                         //notifying the peers
+//                         socket.on("notify-peers",(data)=>{
+//                             console.log("Peers joined id -> "+data.peerId)
+//                         })
+                
+//             });
 
-    } catch (error) {
-        console.error("Join meeting error:", error);
-    }
-};
+//             // listen the notification of the users joining into the room
+
+//     } catch (error) {
+//         console.error("Join meeting error:", error);
+//     }
+// };
     return (
         uidCheck ? (
             <Suspense>
@@ -149,8 +152,8 @@ const JoinMeeting = async (roomId) => {
                                     //the random roomid should be created and need to emit the websocket connection from here
                                     const roomid = crypto.randomUUID();
                                     console.log("roomid -> "+roomid);
-                                    JoinMeeting(roomid);
-                                    // router.push(`/call/${roomName}/${roomid}`);
+                                    // JoinMeeting(roomid);
+                                    router.push(`/call/${roomName}/${roomid}`);
                                 }} >Start Meeting</Button>
                             </DialogContent>
                         </Dialog>
