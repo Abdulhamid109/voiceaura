@@ -165,4 +165,5 @@ From multilingual voice calls to video communication and beyond, our goal is to 
 **One World. One Conversation.**
 
 *Breaking language barriers. Building human connections.*
+<img width="1365" height="681" alt="{BEB3E83F-D164-4FBA-AE3C-638AE4BEDCA6}" src="https://github.com/user-attachments/assets/3d4ed389-7d15-4d83-a7a1-dd49e64e1bfc" />
 
