@@ -41,7 +41,7 @@ const Navbar = () => {
     return (
         <section>
             <nav className='flex justify-between items-center gap-2 p-5 m-10 rounded-full bg-white/10 backdrop-blur-2xl border-white/10 shadow-2xl shadow-black/20'>
-                <h1 className='bg-linear-to-br from-blue-500 to-red-900 text-transparent bg-clip-text text-xl font-bold'>VoiceAura</h1>
+                <Link href={"/dashboard"} className='bg-linear-to-br from-blue-500 to-red-900 text-transparent bg-clip-text text-xl font-bold'>VoiceAura</Link>
                 <div className='flex justify-center items-center list-none gap-4'>
                     {
                         cookieStatus?<Link href={"/profile"}>Profile</Link>:""

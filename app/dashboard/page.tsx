@@ -2,16 +2,15 @@
 "use client"
 import Navbar from '@/components/Navbar';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
-import { createSocket } from '@/utils/socket';
+import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Phone, Send, Video } from 'lucide-react';
-import { useParams, useRouter } from 'next/navigation'
+import { useRouter } from 'next/navigation'
 import React, { Suspense, useEffect, useState } from 'react';
 // import crypto from "crypto";
 // import { Socket } from 'socket.io-client';
 
 const Page = () => {
-    const { id } = useParams();
+    // const { id } = useParams();
 
 
     const [uidCheck, setuidCheck] = useState<boolean>(true);
@@ -22,7 +21,7 @@ const Page = () => {
 
     const UIDValidation = async () => {
         try {
-            const response = await fetch(`/api/profile?id=${id}`, {
+            const response = await fetch(`/api/profile`, {
                 headers: { "Content-Type": "application/json" },
                 method: "GET"
             });
@@ -129,7 +128,7 @@ const Page = () => {
                 <div>
                     <Navbar />
                     <section className='flex justify-center items-center max-w-full gap-8 mt-15 flex-wrap'>
-                        <Dialog onOpenChange={UIDValidation}>
+                        <Dialog onOpenChange={UIDValidation} >
                             <DialogTrigger>
                                 <div className='hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
                                     <Phone />
@@ -139,8 +138,10 @@ const Page = () => {
                                     </h5>
                                 </div>
                             </DialogTrigger>
-                            <DialogContent>
-                                <DialogTitle>Start Your Communication</DialogTitle>
+                            <DialogContent showCloseButton={false}>
+                                <DialogTitle>
+                                    <h6 className='text-xl text-center'>Start Your Audio Communication</h6>
+                                </DialogTitle>
                                 <input type="text" placeholder='Name' value={name} className='p-4 min-w-[40ch] rounded-2xl focus:outline focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
                                 <input type="text" placeholder='Gmail' disabled value={email} className='p-4 min-w-[40ch] rounded-2xl focus:outline focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
                                 <input type="text"
@@ -148,13 +149,15 @@ const Page = () => {
                                     placeholder='RoomName' className='p-4 min-w-[40ch] rounded-2xl focus:outline  focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
 
                                 <input type="email" placeholder='Recipient email address' className='p-4 min-w-[40ch] rounded-2xl focus:outline  focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
-                                <Button onClick={() => {
+                                <DialogClose>
+                                    <Button className={'w-full'} onClick={() => {
                                     //the random roomid should be created and need to emit the websocket connection from here
                                     const roomid = crypto.randomUUID();
                                     console.log("roomid -> "+roomid);
                                     // JoinMeeting(roomid);
                                     router.push(`/call/${roomName}/${roomid}`);
                                 }} >Start Meeting</Button>
+                                </DialogClose>
                             </DialogContent>
                         </Dialog>
                         <div className='hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
@@ -179,7 +182,7 @@ const Page = () => {
                 </div>
             </Suspense>
         ) : (
-            <div className='flex justify-center items-center max-w-full relative top-[10vh] text-xl text-center font-bold'>No Data found with this associated id - {id}</div>
+            <div className='flex justify-center items-center max-w-full relative top-[10vh] text-xl text-center font-bold'>No Data found with this associated id - </div>
         )
     )
 }

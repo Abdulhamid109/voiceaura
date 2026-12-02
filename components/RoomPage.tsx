@@ -6,8 +6,9 @@ import { PhoneIcon } from 'lucide-react';
 import { createSocket } from '@/utils/socket';
 import { Socket } from 'socket.io-client';
 import { useRouter } from 'next/navigation';
+import { Dialog, DialogClose, DialogContent, DialogTrigger } from './ui/dialog';
 
-const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: string }) => {
+const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     // userid is only the roomid
     const contrainstsred = useRef<HTMLDivElement>(null);
     const [roomID, setRoomID] = useState<string>("");
@@ -19,6 +20,8 @@ const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: stri
     const localMediaStreamRef = useRef<MediaStream | null>(null);
     const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
     const peerIdRef = useRef<string | null>(null);
+    const [communicationStatus, setCommunicationStatus] = useState<boolean>(false);
+    const [Timer, setTimer] = useState(5);
 
     const router = useRouter();
 
@@ -120,7 +123,7 @@ const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: stri
 
     async function StartCall() {
         try {
-            setStatus("Requesting microphone...");
+            setStatus("Started Call and waiting for Peer");
             const stream =
                 await navigator.mediaDevices.getUserMedia({
                     audio: true,
@@ -212,7 +215,7 @@ const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: stri
         const initializeCall = async () => {
             try {
                 // STEP 1: Get microphone access FIRST
-                setStatus("Requesting microphone...");
+                setStatus("Started Call and waiting for Peer...");
 
                 const stream = await navigator.mediaDevices.getUserMedia({
                     audio: true,
@@ -429,60 +432,105 @@ const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: stri
 
         setMicStatus(true);
         setStatus("Call ended");
+        setCommunicationStatus(true);
     };
 
 
+
+    useEffect(() => {
+        if (!communicationStatus) return;
+
+        const id = setInterval(() => {
+            setTimer((t) => t - 1);
+        }, 1000);
+
+        return () => clearInterval(id)
+
+
+    }, [communicationStatus]);
+
+    useEffect(() => {
+        if (communicationStatus && Timer <= 0) {
+            router.push("/dashboard");
+        }
+    }, [Timer, communicationStatus, router]);
+
+
     return (
-        <main ref={contrainstsred} className="relative w-screen h-screen overflow-hidden">
+        communicationStatus ?
+            <div className="relative w-screen h-screen overflow-hidden">
+                <section className='flex justify-center flex-col min-h-screen items-center gap-2 p-10'>
+                    <h2 className='text-4xl'>Call Completed</h2>
+                    <label>you will be automatically navigated to the dashboard within {Timer}</label>
+                    <p>or</p>
+                    <Button
+                    onClick={()=>router.push("/dashboard")}
+                    >Navigate to Dashboard</Button>
 
-            {/* Background layer */}
-            <section className="fixed inset-0 flex justify-center items-center bg-black/20 -z-10">
-                <h1 className='text-9xl rounded-2xl bg-gray-600 p-10'>Andrew</h1>
-            </section>
+                </section>
+            </div>
+            :
+            <main ref={contrainstsred} className="relative w-screen h-screen overflow-hidden">
 
-            <section className='flex justify-center items-center underline text-xl'>
-                {room}
-            </section>
+                {/* Background layer */}
+                <section className="fixed inset-0 flex justify-center items-center bg-black/20 -z-10">
+                    <h1 className='text-9xl rounded-2xl bg-gray-600 p-10'>Andrew</h1>
+                </section>
 
-            <section>
-                {status}
-            </section>
+                <section className='flex justify-center items-center underline text-xl'>
+                    {room}
+                </section>
 
-            <audio
-                ref={remoteAudioRef}
-                autoPlay
-                playsInline
-            // controls
-            />
+                <section className='p-3'>
+                    {status}
+                </section>
 
-            <motion.div
-                drag
-                dragConstraints={contrainstsred}
-                dragMomentum={false}
-                className="absolute top-20 left-20 z-10 cursor-grab"
-            >
-                <div className="rounded-md p-3 bg-linear-to-l from-gray-500 to-green-700">
-                    <h1 className="text-7xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">You</h1>
-                </div>
-            </motion.div>
+                <audio
+                    ref={remoteAudioRef}
+                    autoPlay
+                    playsInline
+                // controls
+                />
+
+                <motion.div
+                    drag
+                    dragConstraints={contrainstsred}
+                    dragMomentum={false}
+                    className="absolute top-20 left-20 z-10 cursor-grab"
+                >
+                    <div className="rounded-md p-3 bg-linear-to-l from-gray-500 to-green-700">
+                        <h1 className="text-7xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">You</h1>
+                    </div>
+                </motion.div>
 
 
-            <section className='flex justify-end items-center flex-col min-h-screen'>
-                {/* <button
+                <section className='flex justify-end items-center flex-col min-h-screen'>
+                    {/* <button
                     onClick={toggleMicrophone}
                     //   disabled={!localMediaStreamRef.current?false:true}
                     className="bg-zinc-700 px-6 py-3 rounded-lg"
                 >
                     {micStatus ? "Mute" : "Unmute"}
                 </button> */}
-                <Button
-                    onClick={endCall}
-                    className={`bg-red-600 mb-10 text-white font-thin `}>End Call <PhoneIcon /> </Button>
-            </section>
+                    <Dialog>
+                        <DialogTrigger>
+                            <Button
+                                className={`bg-red-600 bottom-0 absolute m-1 text-white font-thin `}>End Call <PhoneIcon />
+                            </Button>
+                        </DialogTrigger>
+                        <DialogContent>
+                            <h6 className='text-xl text-center p-1'>End the call?</h6>
+                            <div className='flex justify-center items-center gap-2'>
+                                <Button onClick={endCall} className={`bg-red-600 text-white font-thin `}>End Call</Button>
+                                <DialogClose><Button className={`bg-white`}>Cancel</Button></DialogClose>
+                            </div>
+                        </DialogContent>
+                    </Dialog>
+                </section>
 
-        </main>
+            </main>
     );
 
 }
 
-export default RoomPage
+export default RoomPage;
