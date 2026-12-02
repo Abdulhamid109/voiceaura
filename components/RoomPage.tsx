@@ -5,19 +5,22 @@ import { Button } from './ui/button';
 import { PhoneIcon } from 'lucide-react';
 import { createSocket } from '@/utils/socket';
 import { Socket } from 'socket.io-client';
+import { useRouter } from 'next/navigation';
 
-const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
+const RoomPage = ({ room, userid, id }: { room: string, userid: string, id: string }) => {
     // userid is only the roomid
     const contrainstsred = useRef<HTMLDivElement>(null);
     const [roomID, setRoomID] = useState<string>("");
     const socketRef = useRef<Socket | null>(null);
     const [status, setStatus] = useState("Not connected");
+    const [micStatus, setMicStatus] = useState<boolean>(false);
 
     const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
     const localMediaStreamRef = useRef<MediaStream | null>(null);
     const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
-
     const peerIdRef = useRef<string | null>(null);
+
+    const router = useRouter();
 
     // ICE candidates may arrive before the remote description.
     const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
@@ -26,6 +29,11 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const createPeerConnection = () => {
         if (peerConnectionRef.current) {
             return peerConnectionRef.current;
+        }
+
+        const localStream = localMediaStreamRef.current;
+        if (!localStream) {
+            throw new Error("Microphone not found!")
         }
 
         console.log("Creating the new peer connection");
@@ -41,10 +49,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         peerConnectionRef.current = pc;
 
         // addig the audio(Media) stream
-        const localStream = localMediaStreamRef.current;
-        if (!localStream) {
-            throw new Error("Microphone not found!")
-        }
+
 
         localStream.getTracks().forEach((track) => {
             pc.addTrack(track, localStream)
@@ -52,8 +57,9 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
         // ice candidate event-transmition
         pc.onicecandidate = (event) => {
-            if (event.candidate) {
-                console.log("Ice -candidates ->" + event.candidate)
+            if (!event.candidate) {
+                console.log("Ice -candidates ->" + event.candidate);
+                return;
             }
 
             socketRef.current?.emit(
@@ -68,6 +74,12 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         // audio receving event
         pc.ontrack = (event) => {
             console.log("Remote audio received");
+            console.log("Remote track received:", event.track);
+            console.log("Track kind:", event.track.kind);
+            console.log("Track enabled:", event.track.enabled);
+            console.log("Track muted:", event.track.muted);
+            console.log("Track readyState:", event.track.readyState);
+            console.log("Streams:", event.streams);
             if (remoteAudioRef.current) {
                 const remoteStream = event.streams[0] ?? new MediaStream([event.track]);
                 remoteAudioRef.current.srcObject = remoteStream;
@@ -106,7 +118,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         }
     }
 
-    async function startCall() {
+    async function StartCall() {
         try {
             setStatus("Requesting microphone...");
             const stream =
@@ -194,129 +206,230 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     }, [])
 
     useEffect(() => {
-        const socket = createSocket();
-        socketRef.current = socket;
+        let cancelled = false;
+        let socket: Socket | null = null;
 
-        socket.on("connect", () => {
-            console.log("Connected:", socket.id, "Room:", userid);
-            socket.emit("join-room", { roomID: userid });
-        });
+        const initializeCall = async () => {
+            try {
+                // STEP 1: Get microphone access FIRST
+                setStatus("Requesting microphone...");
 
-        socket.on("room-joined", (data) => {
-            console.log("Joined:", data);
-            setRoomID(data.roomID);
-        });
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: true,
+                    video: false,
+                });
 
-        socket.on("notify-peers", async (data) => {
-            console.log("Peer joined:", data.peerId);
-            peerIdRef.current = data.peerId;
+                if (cancelled) {
+                    stream.getTracks().forEach(track => track.stop());
+                    return;
+                }
 
-            // user creates an sdp offer
-            const pc = createPeerConnection();
-            const offer = await pc.createOffer();
-            await pc.setRemoteDescription(offer);
+                // STEP 2: Save stream before creating peer connection
+                localMediaStreamRef.current = stream;
 
-            console.log("Sending the SDP offer....")
-            socket.emit('webrtc-offer', {
-                "peerId": data.peerId,
-                offer
-            });
-        });
+                console.log("Microphone ready:", stream.getAudioTracks());
 
-        // recived offer
-        socket.on('webrtc-offer', async ({ from, Offer }) => {
-            console.log("Received the sdp offer");
-            peerIdRef.current = from;
-            const pc = createPeerConnection();
+                // STEP 3: Create socket
+                socket = createSocket();
+                socketRef.current = socket;
 
-            await pc.setRemoteDescription(
-                new RTCSessionDescription(Offer)
-            );
+                // Register all listeners BEFORE connecting
+                socket.on("connect", () => {
+                    console.log("Connected:", socket?.id);
 
-            await flusingPendingIceCandidates();
+                    socket?.emit("join-room", {
+                        roomID: userid,
+                    });
+                });
 
-            // creating our anser
-            const answer = await pc.createAnswer();
-            await pc.setLocalDescription(answer);
-            console.log("Sending answer");
-            socket.emit('webrtc-answer', {
-                peerId: from,
-                answer: pc.localDescription
-            })
-        });
+                socket.on("room-joined", (data) => {
+                    console.log("Joined room:", data);
+                    setRoomID(data.roomID);
+                });
 
-        //receiving the anser
-        socket.on('webrtc-answer', async ({ answer }) => {
-            console.log("Received SDP answer");
-            const pc = peerConnectionRef.current;
-            if (!pc) {
-                console.log("No connection found")
-                return;
+                socket.on("notify-peers", async ({ peerId }) => {
+                    try {
+                        console.log("Peer joined:", peerId);
+
+                        peerIdRef.current = peerId;
+
+                        const pc = createPeerConnection();
+
+                        const offer = await pc.createOffer();
+
+                        // IMPORTANT: Offerer sets LOCAL description
+                        await pc.setLocalDescription(offer);
+
+                        socket?.emit("webrtc-offer", {
+                            peerId,
+                            Offer: pc.localDescription,
+                        });
+
+                    } catch (error) {
+                        console.error("Offer creation failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-offer", async ({ from, Offer }) => {
+                    try {
+                        console.log("Received offer from:", from);
+
+                        peerIdRef.current = from;
+
+                        const pc = createPeerConnection();
+
+                        await pc.setRemoteDescription(
+                            new RTCSessionDescription(Offer)
+                        );
+
+                        await flusingPendingIceCandidates();
+
+                        const answer = await pc.createAnswer();
+
+                        await pc.setLocalDescription(answer);
+
+                        socket?.emit("webrtc-answer", {
+                            peerId: from,
+                            answer: pc.localDescription,
+                        });
+
+                    } catch (error) {
+                        console.error("Answer creation failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-answer", async ({ answer }) => {
+                    try {
+                        const pc = peerConnectionRef.current;
+
+                        if (!pc) return;
+
+                        await pc.setRemoteDescription(
+                            new RTCSessionDescription(answer)
+                        );
+
+                        await flusingPendingIceCandidates();
+
+                    } catch (error) {
+                        console.error("Setting answer failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-ice-candidates", async ({ candidate }) => {
+                    try {
+                        const pc = peerConnectionRef.current;
+
+                        if (!pc || !pc.remoteDescription) {
+                            pendingCandidatesRef.current.push(candidate);
+                            return;
+                        }
+
+                        await pc.addIceCandidate(
+                            new RTCIceCandidate(candidate)
+                        );
+
+                    } catch (error) {
+                        console.error("Adding ICE candidate failed:", error);
+                    }
+                });
+
+                socket.on("peer-left", () => {
+                    console.log("Other participant disconnected");
+
+                    peerConnectionRef.current?.close();
+                    peerConnectionRef.current = null;
+                    peerIdRef.current = null;
+                    pendingCandidatesRef.current = [];
+
+                    if (remoteAudioRef.current) {
+                        remoteAudioRef.current.srcObject = null;
+                    }
+
+                    setStatus("Other participant disconnected");
+                });
+
+                socket.on("error-message", (message) => {
+                    console.error("Server:", message);
+                });
+
+                // STEP 4: Connect only after microphone and listeners are ready
+                socket.connect();
+
+            } catch (error) {
+                console.error("Call initialization failed:", error);
+                setStatus("Unable to initialize call");
             }
+        };
 
-            await pc.setRemoteDescription(
-                new RTCSessionDescription(answer)
-            );
-
-            await flusingPendingIceCandidates();
-        });
-
-
-        // getting the ice candidtes
-        socket.on("webrtc-ice-candidate", async ({ candidate }) => {
-
-            console.log("Received ICE candidate");
-
-            const pc = peerConnectionRef.current;
-
-            // The offer/answer may not have arrived yet.
-            if (!pc || !pc.remoteDescription) {
-
-                pendingCandidatesRef.current.push(candidate);
-
-                return;
-
-            }
-
-            await pc.addIceCandidate(
-                new RTCIceCandidate(candidate)
-            );
-
-        }
-        );
-
-
-
-        socket.on("peer-left", () => {
-
-            console.log("Other user left");
-
-            setStatus("Other participant disconnected");
-
-            peerConnectionRef.current?.close();
-
-            peerConnectionRef.current = null;
-
-            peerIdRef.current = null;
-
-            pendingCandidatesRef.current = [];
-
-            if (remoteAudioRef.current) {
-                remoteAudioRef.current.srcObject = null;
-            }
-
-        });
-
-
-        socket.on("error-message", (msg) => console.warn(msg));
-
-        socket.connect();
+        initializeCall();
 
         return () => {
-            socket.off();
-            socket.disconnect();
+            cancelled = true;
+
+            socket?.disconnect();
+
+            if (socketRef.current === socket) {
+                socketRef.current = null;
+            }
+
+            peerConnectionRef.current?.close();
+            peerConnectionRef.current = null;
+
+            localMediaStreamRef.current?.getTracks().forEach(track => {
+                track.stop();
+            });
+
+            localMediaStreamRef.current = null;
         };
+
     }, [userid]);
+
+    const toggleMicrophone = () => {
+        const stream = localMediaStreamRef.current;
+        if (!stream) return;
+        const audiotrack = stream.getAudioTracks()[0];
+        if (!audiotrack) return;
+        audiotrack.enabled = !audiotrack.enabled;
+        setMicStatus(audiotrack.enabled);
+    }
+
+    const endCall = () => {
+        // Notify the other peer
+        socketRef.current?.emit("leave-room");
+
+        // Disconnect signaling socket
+        socketRef.current?.disconnect();
+        socketRef.current = null;
+
+        // Close WebRTC connection
+        const pc = peerConnectionRef.current;
+
+        if (pc && typeof pc.close === "function") {
+            pc.close();
+        }
+
+        peerConnectionRef.current = null;
+
+        // Stop microphone tracks
+        localMediaStreamRef.current?.getTracks().forEach((track) => {
+            track.stop();
+        });
+
+        localMediaStreamRef.current = null;
+
+        // Clear remaining references
+        peerIdRef.current = null;
+        pendingCandidatesRef.current = [];
+
+        // Clear remote audio
+        if (remoteAudioRef.current) {
+            remoteAudioRef.current.pause();
+            remoteAudioRef.current.srcObject = null;
+        }
+
+        setMicStatus(true);
+        setStatus("Call ended");
+    };
 
 
     return (
@@ -331,6 +444,17 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                 {room}
             </section>
 
+            <section>
+                {status}
+            </section>
+
+            <audio
+                ref={remoteAudioRef}
+                autoPlay
+                playsInline
+            // controls
+            />
+
             <motion.div
                 drag
                 dragConstraints={contrainstsred}
@@ -344,7 +468,16 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
 
             <section className='flex justify-end items-center flex-col min-h-screen'>
-                <Button className={`bg-red-600 mb-10 text-white font-thin `}>End Call <PhoneIcon /> </Button>
+                {/* <button
+                    onClick={toggleMicrophone}
+                    //   disabled={!localMediaStreamRef.current?false:true}
+                    className="bg-zinc-700 px-6 py-3 rounded-lg"
+                >
+                    {micStatus ? "Mute" : "Unmute"}
+                </button> */}
+                <Button
+                    onClick={endCall}
+                    className={`bg-red-600 mb-10 text-white font-thin `}>End Call <PhoneIcon /> </Button>
             </section>
 
         </main>
