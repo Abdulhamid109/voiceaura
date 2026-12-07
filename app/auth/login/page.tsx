@@ -44,7 +44,7 @@ const Page = () => {
             }
 
             if(response.status==200){
-                router.push(`/dashboard/${resbody.id}`);
+                router.push(`/dashboard`);
             }
         } catch (error) {
             console.log("failed to perform the login functionality -> "+error);

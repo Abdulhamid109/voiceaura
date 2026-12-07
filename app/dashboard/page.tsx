@@ -164,7 +164,12 @@ const Page = () => {
                             <Video />
                             <h5 className='font-semibold'>Initiate voice Call</h5>
                         </div>
-                        <div className='hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
+                        <div 
+                        onClick={()=>{
+                            const roomid = crypto.randomUUID();
+                            router.push(`/share/fileShare/${roomid}`);
+                        }}
+                        className='cursor-pointer hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
                             <Send />
                             <h5 className='font-semibold'>Initiate File sharing <span className='font-thin text-[13px] text-red-800'>(beta)</span></h5>
                         </div>
