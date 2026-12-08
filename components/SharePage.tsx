@@ -7,6 +7,8 @@ import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from 
 import { FacebookShareButton, FacebookIcon, XShareButton, XIcon, WhatsappShareButton, WhatsappIcon, FacebookMessengerShareButton, FacebookMessengerIcon, ThreadsShareButton, ThreadsIcon, EmailShareButton, EmailIcon } from "react-share";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog'
 import QrCreator from 'qr-creator';
+import { Socket } from 'socket.io-client'
+import { createSocket } from '@/utils/socket'
 
 
 
@@ -16,6 +18,13 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     const [fileName, setFileName] = useState<string>('');
     const [file, setFile] = useState<File | null>(null);
     const [copyStatus, setCopyStatus] = useState<boolean>(false);
+    const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
+    const socketRef = useRef<Socket | null>(null);
+    const peerIdRef = useRef<string | null>(null);
+    const [status, setStatus] = useState<string>('');
+    // ICE candidates may arrive before the remote description.
+    const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
@@ -44,7 +53,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             setCopyStatus(false);
         }, 5000);
 
-        return ()=>clearTimeout(timeout);
+        return () => clearTimeout(timeout);
     }, [copyStatus]);
 
     const renderQr = (node: HTMLDivElement | null) => {
@@ -59,6 +68,196 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             size: 200,
         }, node);
     };
+
+    const createPeerConnection = () => {
+        if (peerConnectionRef.current) {
+            return peerConnectionRef.current;
+        }
+        console.log("Creating the new peer connectionn");
+        const pc = new RTCPeerConnection({
+            iceServers: [
+                {
+                    urls: "stun:stun.l.google.com:19302"
+                }
+            ]
+        });
+
+        peerConnectionRef.current = pc;
+
+        pc.onicecandidate = (event) => {
+            if (!event.candidate) {
+                console.log("Ice -candidates ->" + event.candidate);
+                return;
+            }
+
+            socketRef.current?.emit(
+                'webrtc-ice-candidates',
+                {
+                    peerId: peerIdRef.current,
+                    candidate: event.candidate.toJSON()
+                }
+            )
+
+
+
+        };
+
+        pc.onconnectionstatechange = () => {
+            console.log("Connection status -> ", pc.connectionState);
+            setStatus(pc.connectionState);
+        }
+
+        pc.oniceconnectionstatechange = () => {
+            console.log("ICE state:", pc.iceConnectionState);
+        }
+
+        return pc;
+    }
+
+
+    async function flusingPendingIceCandidates() {
+        const pc = peerConnectionRef.current;
+
+        if (!pc || !pc.remoteDescription) return;
+
+        const candidates = pendingCandidatesRef.current;
+        peerConnectionRef.current = [];
+
+        for (const candidate of candidates) {
+            await pc.addIceCandidate(
+                new RTCIceCandidate(candidate)
+            )
+        }
+    }
+
+    useEffect(() => {
+
+        const initalizeSharing = () => {
+            try {
+                setStatus("Sharing initiated waiting for Peer");
+                const socket = createSocket();
+                socketRef.current = socket;
+
+                socket.on("connect", () => {
+                    console.log("Connected:", socket?.id);
+
+                    socket?.emit("join-room", {
+                        roomID: roomid,
+                    });
+                });
+
+                socket.on("room-joined", (data) => {
+                    console.log("Joined room:", data);
+                    // setRoomID(data.roomID);
+                });
+
+                socket.on("notify-peers", async ({ peerId }) => {
+                    try {
+                        console.log("Peer joined:", peerId);
+                        peerIdRef.current = peerId;
+                        const pc = createPeerConnection();
+                        const offer = await pc.createOffer();
+                        await pc.setLocalDescription(offer);
+
+                        socket?.emit("webrtc-offer", {
+                            peerId,
+                            Offer: pc.localDescription,
+                        });
+                    } catch (error) {
+                        console.error("Offer creation failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-offer", async ({ from, Offer }) => {
+                    try {
+                        console.log("Received offer from:", from);
+
+                        peerIdRef.current = from;
+
+                        const pc = createPeerConnection();
+
+                        await pc.setRemoteDescription(
+                            new RTCSessionDescription(Offer)
+                        );
+
+                        await flusingPendingIceCandidates();
+
+                        const answer = await pc.createAnswer();
+
+                        await pc.setLocalDescription(answer);
+
+                        socket?.emit("webrtc-answer", {
+                            peerId: from,
+                            answer: pc.localDescription,
+                        });
+
+                    } catch (error) {
+                        console.error("Answer creation failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-answer", async ({ answer }) => {
+                    try {
+                        const pc = peerConnectionRef.current;
+
+                        if (!pc) return;
+
+                        await pc.setRemoteDescription(
+                            new RTCSessionDescription(answer)
+                        );
+
+                        await flusingPendingIceCandidates();
+
+                    } catch (error) {
+                        console.error("Setting answer failed:", error);
+                    }
+                });
+
+                socket.on("webrtc-ice-candidates", async ({ candidate }) => {
+                    try {
+                        const pc = peerConnectionRef.current;
+
+                        if (!pc || !pc.remoteDescription) {
+                            pendingCandidatesRef.current.push(candidate);
+                            return;
+                        }
+
+                        await pc.addIceCandidate(
+                            new RTCIceCandidate(candidate)
+                        );
+
+                    } catch (error) {
+                        console.error("Adding ICE candidate failed:", error);
+                    }
+                });
+
+                socket.on("peer-left", () => {
+                    console.log("Other participant disconnected");
+
+                    peerConnectionRef.current?.close();
+                    peerConnectionRef.current = null;
+                    peerIdRef.current = null;
+                    pendingCandidatesRef.current = [];
+
+
+                    setStatus("Other participant disconnected");
+                });
+
+                socket.on("error-message", (message) => {
+                    console.error("Server:", message);
+                });
+
+                // STEP 4: Connect only after microphone and listeners are ready
+                socket.connect();
+
+            } catch (error) {
+                console.error("Share initialization failed:", error);
+                setStatus("Unable to initialize Sharing");
+            }
+        }
+
+        initalizeSharing();
+    }, [roomid])
 
 
     return (
@@ -139,6 +338,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
                     </div>
                 </section>
+                <p className='text-center text-[12px] animate-pulse'>{status}</p>
                 <section className='flex justify-center items-center flex-col mt-10'>
                     <input
                         onChange={handleFileChange}
