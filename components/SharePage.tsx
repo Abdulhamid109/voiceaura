@@ -9,6 +9,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import QrCreator from 'qr-creator';
 import { Socket } from 'socket.io-client'
 import { createSocket } from '@/utils/socket'
+import { usePathname, useSearchParams } from 'next/navigation'
 
 
 
@@ -24,6 +25,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     const [status, setStatus] = useState<string>('');
     // ICE candidates may arrive before the remote description.
     const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+    const pathName = usePathname();
+    const searchParams = useSearchParams();
 
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -81,6 +84,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                 }
             ]
         });
+        console.log("Creating the new peer connectionn2");
 
         peerConnectionRef.current = pc;
 
@@ -256,8 +260,42 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             }
         }
 
+        const endCall = () => {
+            // Notify the other peer
+            socketRef.current?.emit("leave-room");
+
+            // Disconnect signaling socket
+            socketRef.current?.disconnect();
+            socketRef.current = null;
+
+            // Close WebRTC connection
+            const pc = peerConnectionRef.current;
+
+            if (pc && typeof pc.close === "function") {
+                pc.close();
+            }
+
+            peerConnectionRef.current = null;
+
+            peerIdRef.current = null;
+            pendingCandidatesRef.current = [];
+
+            setStatus("Sharing ended");
+        };
+
+        const handlePageHide = () => endCall();
+        window.addEventListener("pagehide", handlePageHide);
+
         initalizeSharing();
-    }, [roomid])
+        return () => {
+            window.removeEventListener("pagehide", handlePageHide);
+            endCall();
+        };
+
+    }, [roomid,]);
+
+
+
 
 
     return (
