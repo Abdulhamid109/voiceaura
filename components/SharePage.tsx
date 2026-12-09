@@ -9,7 +9,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import QrCreator from 'qr-creator';
 import { Socket } from 'socket.io-client'
 import { createSocket } from '@/utils/socket'
-import { usePathname, useSearchParams } from 'next/navigation'
 
 
 
@@ -25,9 +24,28 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     const [status, setStatus] = useState<string>('');
     // ICE candidates may arrive before the remote description.
     const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
-    const pathName = usePathname();
-    const searchParams = useSearchParams();
+    const dataChannelRef = useRef<RTCDataChannel | null>(null);
 
+    const setUpDataChannel = (channel: RTCDataChannel) => {
+        dataChannelRef.current = channel;
+
+        channel.onopen = () => {
+            console.log("DataChannel Open !")
+            setStatus("Ready to share/receive files")
+        }
+        channel.onclose = () => {
+            console.log("DataChannel CLOSED");
+            setStatus("DataChannel disconnected");
+        };
+
+        channel.onerror = (error) => {
+            console.error("DataChannel error:", error);
+        };
+
+        channel.onmessage = (event) => {
+            console.log("Message received:", event.data);
+        };
+    }
 
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const selectedFile = e.target.files?.[0];
@@ -87,6 +105,11 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         console.log("Creating the new peer connectionn2");
 
         peerConnectionRef.current = pc;
+        pc.ondatachannel = (event) => {
+            console.log("Incomming data channel received");
+            const channel = event.channel;
+            setUpDataChannel(channel);
+        }
 
         pc.onicecandidate = (event) => {
             if (!event.candidate) {
@@ -125,7 +148,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         if (!pc || !pc.remoteDescription) return;
 
         const candidates = pendingCandidatesRef.current;
-        peerConnectionRef.current = [];
+        pendingCandidatesRef.current = [];
 
         for (const candidate of candidates) {
             await pc.addIceCandidate(
@@ -160,6 +183,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                         console.log("Peer joined:", peerId);
                         peerIdRef.current = peerId;
                         const pc = createPeerConnection();
+                        const channel = pc.createDataChannel("file-transfer");
+                        setUpDataChannel(channel);
                         const offer = await pc.createOffer();
                         await pc.setLocalDescription(offer);
 
@@ -279,6 +304,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
             peerIdRef.current = null;
             pendingCandidatesRef.current = [];
+            dataChannelRef.current?.close();
+            dataChannelRef.current = null;
 
             setStatus("Sharing ended");
         };
@@ -295,6 +322,17 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     }, [roomid,]);
 
 
+    //dummy for testing the message bidirecctional message sending
+    const sendTestMessage = () => {
+    const channel = dataChannelRef.current;
+
+    if (channel?.readyState !== "open") {
+        console.log("DataChannel is not ready");
+        return;
+    }
+
+    channel.send("Hello from my browser!");
+};
 
 
 
@@ -395,7 +433,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                             </button>
 
                             {/* <p className="text-xs mt-2">{''}</p> */}
-                            <Button
+                            <Button onClick={sendTestMessage}
                             // className={`w-full p-2 font-sans font-thin text-sm md:text-[15px] backdrop-blur-2xl shadow-2xl shadow-black border rounded-md mt-2 ${disabled ? 'bg-black/20 cursor-not-allowed' : 'bg-black/10 hover:bg-black/40 hover:scale-105 hover:transition-all hover:duration-200'}`}
                             >Start Sending
                             </Button>
