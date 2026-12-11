@@ -13,6 +13,9 @@ import { createSocket } from '@/utils/socket'
 
 
 const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
+    const CHUNK_SIZE = 64 * 1024;
+    const LOW_WATER_MARK = 256 * 1024;
+    const HIGH_WATER_MARK = 1024 * 1024;
     const shareUrl = `${window.location.origin}/share/${room}/${roomid}`;
     // const shareUrl = `$10.182.11.15/share/${room}/${roomid}`;
     const [fileName, setFileName] = useState<string>('');
@@ -25,6 +28,13 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     // ICE candidates may arrive before the remote description.
     const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
     const dataChannelRef = useRef<RTCDataChannel | null>(null);
+
+    const writerRef = useRef<FileSystemWritableFileStream | null>(null);
+    const incommingRef = useRef(null);
+    const writerQueueRef = useRef<Promise<void>>(Promise.resolve());
+    const acceptFileRef = useRef<() => void | null>(null);
+    const [incomingFile, setIncomingFile] = useState(null);
+    const [transferProgress, setTransferProgress] = useState(0);
 
     const setUpDataChannel = (channel: RTCDataChannel) => {
         dataChannelRef.current = channel;
@@ -154,6 +164,53 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             await pc.addIceCandidate(
                 new RTCIceCandidate(candidate)
             )
+        }
+    }
+
+    //backpressure handling methos
+    const waitForLowBuffer = (channel: RTCDataChannel): Promise<void> => {
+        channel.bufferedAmountLowThreshold = LOW_WATER_MARK;
+
+        if (channel.bufferedAmount <= HIGH_WATER_MARK) {
+            return Promise.resolve();
+        }
+
+        return new Promise((resolve, reject) => {
+            const cleanup = () => {
+                channel.removeEventListener("bufferedamountlow", handleLow);
+                channel.removeEventListener("close", handleClose);
+            };
+
+            const handleLow = () => {
+                cleanup();
+                resolve();
+            };
+
+            const handleClose = () => {
+                cleanup();
+                reject(new Error("Connection closed"));
+            };
+
+            channel.addEventListener("bufferedamountlow", handleLow);
+            channel.addEventListener("close", handleClose);
+
+            if (channel.bufferedAmount <= LOW_WATER_MARK) {
+                handleLow();
+            }
+        })
+    }
+
+    const SendFile = () =>{
+        const channel = dataChannelRef.current;
+
+        if(!channel || channel.readyState !== "open" || !file){
+            return;
+        }
+
+        try {
+            
+        } catch (error) {
+            console.error("Something went wrong -> "+error);
         }
     }
 
@@ -324,15 +381,21 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
     //dummy for testing the message bidirecctional message sending
     const sendTestMessage = () => {
-    const channel = dataChannelRef.current;
+        const channel = dataChannelRef.current;
 
-    if (channel?.readyState !== "open") {
-        console.log("DataChannel is not ready");
-        return;
-    }
+        if (channel?.readyState !== "open") {
+            console.log("DataChannel is not ready");
+            return;
+        }
 
-    channel.send("Hello from my browser!");
-};
+        channel.send(JSON.stringify({
+            type: "share-request",
+
+        }));
+
+    };
+
+    
 
 
 

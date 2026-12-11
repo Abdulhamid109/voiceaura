@@ -112,7 +112,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         if (!pc || !pc.remoteDescription) return;
 
         const candidates = pendingCandidatesRef.current;
-        peerConnectionRef.current = [];
+        pendingCandidatesRef.current = [];
 
         for (const candidate of candidates) {
             await pc.addIceCandidate(
