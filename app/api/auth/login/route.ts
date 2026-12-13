@@ -6,10 +6,13 @@ import jwt from "jsonwebtoken";
 
 
 connect();
-
+interface data{
+    email:string;
+    password:string
+}
 export async function POST(request:NextRequest){
     try {
-        const {email,password} = await request.json();
+        const {email,password}:data = await request.json();
         if(!email || !password){
             return NextResponse.json(
                 {error:"Empty values"},
