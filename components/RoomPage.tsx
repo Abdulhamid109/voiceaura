@@ -1,12 +1,13 @@
 "use client"
 import React, { useEffect, useRef, useState } from 'react'
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Button } from './ui/button';
-import { PhoneIcon } from 'lucide-react';
+import { Mic, MicOff, PhoneIcon } from 'lucide-react';
 import { createSocket } from '@/utils/socket';
 import { Socket } from 'socket.io-client';
 import { useRouter } from 'next/navigation';
 import { Dialog, DialogClose, DialogContent, DialogTrigger } from './ui/dialog';
+import { toast } from './ui/toast';
 
 const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     // userid is only the roomid
@@ -19,9 +20,12 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const peerConnectionRef = useRef<RTCPeerConnection | null>(null);
     const localMediaStreamRef = useRef<MediaStream | null>(null);
     const remoteAudioRef = useRef<HTMLAudioElement | null>(null);
+    const remoteVideoRef = useRef<HTMLVideoElement | null>(null);
+    const screenStreamRef = useRef<MediaStream | null>(null);
     const peerIdRef = useRef<string | null>(null);
     const [communicationStatus, setCommunicationStatus] = useState<boolean>(false);
     const [Timer, setTimer] = useState(5);
+    const [peerPresent, setPeerPresent] = useState<boolean>(false);
 
     const router = useRouter();
 
@@ -76,14 +80,42 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
         // audio receving event
         pc.ontrack = (event) => {
-            console.log("Remote audio received");
-            console.log("Remote track received:", event.track);
-            console.log("Track kind:", event.track.kind);
-            console.log("Track enabled:", event.track.enabled);
-            console.log("Track muted:", event.track.muted);
-            console.log("Track readyState:", event.track.readyState);
-            console.log("Streams:", event.streams);
-            if (remoteAudioRef.current) {
+            const video = remoteVideoRef.current;
+            const track = event.track;
+            if (track.kind === "video" && remoteVideoRef.current) {
+                console.log("Remote video received");
+                console.log("Remote track received:", event.track);
+                console.log("Track kind:", event.track.kind);
+                console.log("Track enabled:", event.track.enabled);
+                console.log("Track muted:", event.track.muted);
+                console.log("Track readyState:", event.track.readyState);
+                console.log("Streams:", event.streams);
+                const stream = event.streams[0] ?? new MediaStream([track]);
+                video.srcObject = stream;
+
+                const clear = () => {
+                    video.pause();
+                    video.srcObject = null;
+                };
+
+                // fires after the sender removes the track and renegotiates
+                stream.onremovetrack = clear;
+                track.onended = clear;
+                // fires when frames stop flowing; restore if they resume
+                track.onmute = clear;
+                track.onunmute = () => {
+                    video.srcObject = stream;
+                    video.play().catch(() => { });
+                };
+            }
+            if (track.kind === "audio" && remoteAudioRef.current) {
+                console.log("Remote audio received");
+                console.log("Remote track received:", event.track);
+                console.log("Track kind:", event.track.kind);
+                console.log("Track enabled:", event.track.enabled);
+                console.log("Track muted:", event.track.muted);
+                console.log("Track readyState:", event.track.readyState);
+                console.log("Streams:", event.streams);
                 const remoteStream = event.streams[0] ?? new MediaStream([event.track]);
                 remoteAudioRef.current.srcObject = remoteStream;
                 remoteAudioRef.current.play().catch((error) => {
@@ -121,25 +153,75 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         }
     }
 
-    async function StartCall() {
+    const startScreenSharing = async () => {
         try {
-            setStatus("Started Call and waiting for Peer");
-            const stream =
-                await navigator.mediaDevices.getUserMedia({
-                    audio: true,
-                    video: false
-                });
+            const pc = peerConnectionRef.current;
+            if (!pc || pc.connectionState !== "connected") {
+                throw new Error("Connection terminated / not ready");
 
-            localMediaStreamRef.current = stream;
+            }
+            const stream = await navigator.mediaDevices.getDisplayMedia({
+                video: { displaySurface: "monitor" },
+                audio: false
+            });
 
-            console.log("Microphone access granted");
+            screenStreamRef.current = stream;
+
+            const screenTrack = stream.getVideoTracks()[0];
+            pc.addTrack(screenTrack, stream);
+
+            //creating the offer
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            const socket = socketRef.current;
+            socket.emit("webrtc-offer", {
+                peerId: peerIdRef.current,
+                Offer: pc.localDescription
+            })
 
 
+            screenTrack.onended = () => {
+                stopScreenSharing();
+                toast.add({
+                    title: "Screen sharing stopped"
+                })
+            }
         } catch (error) {
-            console.log("failed to start the call -> " + error);
+            console.log("Failed to share the screen -> " + error);
         }
     }
 
+    const stopScreenSharing = async () => {
+        try {
+            const pc = peerConnectionRef.current;
+            const stream = screenStreamRef.current;
+
+            if (!stream) return;
+
+            stream.getTracks().forEach((track) => {
+
+                const sender = pc.getSenders().find(sender => sender.track === track)!
+
+                if (pc && sender) pc.removeTrack(sender)
+                track.stop()
+            });
+
+            screenStreamRef.current = null;
+            if (pc && pc.connectionState === "connected") {
+                const offer = await pc.createOffer();
+                await pc.setLocalDescription(offer);
+
+                socketRef.current?.emit("webrtc-offer", {
+                    peerId: peerIdRef.current,
+                    Offer: pc.localDescription
+                });
+            }
+
+        } catch (error) {
+            console.log("Failed to stop the screen sharing -> " + error);
+        }
+    }
 
     // const socketInitialization = async () => {
     //     try {
@@ -226,6 +308,10 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     stream.getTracks().forEach(track => track.stop());
                     return;
                 }
+                stream.getAudioTracks().forEach(track => {
+                    track.enabled = false;
+                });
+                setMicStatus(false);
 
                 // STEP 2: Save stream before creating peer connection
                 localMediaStreamRef.current = stream;
@@ -256,6 +342,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
                         peerIdRef.current = peerId;
 
+                        setPeerPresent(true);
                         const pc = createPeerConnection();
 
                         const offer = await pc.createOffer();
@@ -267,7 +354,6 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                             peerId,
                             Offer: pc.localDescription,
                         });
-
                     } catch (error) {
                         console.error("Offer creation failed:", error);
                     }
@@ -278,7 +364,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         console.log("Received offer from:", from);
 
                         peerIdRef.current = from;
-
+                        setPeerPresent(true);
                         const pc = createPeerConnection();
 
                         await pc.setRemoteDescription(
@@ -336,19 +422,26 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     }
                 });
 
-                socket.on("peer-left", () => {
-                    console.log("Other participant disconnected");
+                socket.on("peer-left", (data) => {
+                    console.log("peer-left received", data);
 
-                    peerConnectionRef.current?.close();
+                    const pc = peerConnectionRef.current;
+                    if (pc) {
+                        pc.onconnectionstatechange = null;
+                        pc.close();
+                    }
                     peerConnectionRef.current = null;
                     peerIdRef.current = null;
                     pendingCandidatesRef.current = [];
-
-                    if (remoteAudioRef.current) {
-                        remoteAudioRef.current.srcObject = null;
+ 
+                    if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
+                    if (remoteVideoRef.current) {
+                        remoteVideoRef.current.pause();
+                        remoteVideoRef.current.srcObject = null;
                     }
 
-                    setStatus("Other participant disconnected");
+                    setPeerPresent(false);
+                    setStatus("Other participant left");
                 });
 
                 socket.on("error-message", (message) => {
@@ -388,17 +481,16 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     }, [userid]);
 
     const toggleMicrophone = () => {
-        const stream = localMediaStreamRef.current;
-        if (!stream) return;
-        const audiotrack = stream.getAudioTracks()[0];
-        if (!audiotrack) return;
-        audiotrack.enabled = !audiotrack.enabled;
-        setMicStatus(audiotrack.enabled);
-    }
+        const audioTrack = localMediaStreamRef.current?.getAudioTracks()[0];
+        if (!audioTrack) return;
+        audioTrack.enabled = !audioTrack.enabled;
+        setMicStatus(audioTrack.enabled);
+    };
 
     const endCall = () => {
         // Notify the other peer
         socketRef.current?.emit("leave-room");
+
 
         // Disconnect signaling socket
         socketRef.current?.disconnect();
@@ -419,6 +511,9 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         });
 
         localMediaStreamRef.current = null;
+        //stoppinng screen-sharing
+        screenStreamRef.current?.getTracks().forEach(track => track.stop());
+        screenStreamRef.current = null;
 
         // Clear remaining references
         peerIdRef.current = null;
@@ -430,8 +525,9 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             remoteAudioRef.current.srcObject = null;
         }
 
-        setMicStatus(true);
+        setMicStatus(false);
         setStatus("Call ended");
+        setPeerPresent(false);
         setCommunicationStatus(true);
     };
 
@@ -464,7 +560,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     <label>you will be automatically navigated to the dashboard within {Timer}</label>
                     <p>or</p>
                     <Button
-                    onClick={()=>router.push("/dashboard")}
+                        onClick={() => router.push("/dashboard")}
                     >Navigate to Dashboard</Button>
 
                 </section>
@@ -474,22 +570,30 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
                 {/* Background layer */}
                 <section className="fixed inset-0 flex justify-center items-center bg-black/20 -z-10">
-                    <h1 className='text-9xl rounded-2xl bg-gray-600 p-10'>Andrew</h1>
+                    <h1 className='p-10 text-gray-400'>Audio Call</h1>
                 </section>
 
-                <section className='flex justify-center items-center underline text-xl'>
-                    {room}
+                <section className='flex  justify-center items-center  text-xl'>
+                    <p className='bg-gray-900 p-1 rounded-md w-1/3 text-center m-1'>{room}</p>
+                    <section className='p-3 text-[10px] animate-pulse'>
+                        {status}
+                    </section>
                 </section>
 
-                <section className='p-3'>
-                    {status}
-                </section>
+
 
                 <audio
                     ref={remoteAudioRef}
                     autoPlay
                     playsInline
                 // controls
+                />
+
+                <video
+                    ref={remoteVideoRef}
+                    autoPlay
+                    playsInline
+                    className="w-full h-full max-h-[75vh] md:max-h-[80vh] object-contain rounded-lg "
                 />
 
                 <motion.div
@@ -499,33 +603,75 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     className="absolute top-20 left-20 z-10 cursor-grab"
                 >
                     <div className="rounded-md p-3 bg-linear-to-l from-gray-500 to-green-700">
-                        <h1 className="text-7xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">You</h1>
+                        <h1 className="md:text-7xl text-3xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">You</h1>
                     </div>
                 </motion.div>
+                <AnimatePresence>
+                    {peerPresent && (
+                        <motion.div
+                            key="peer-frame"
+                            drag
+                            dragConstraints={contrainstsred}
+                            dragMomentum={false}
+                            initial={{ opacity: 0, scale: 0.8 }}
+                            animate={{ opacity: 1, scale: 1 }}
+                            exit={{ opacity: 0, scale: 0.8 }}
+                            transition={{ duration: 0.25 }}
+                            className="absolute bottom-20 left-20 z-10 cursor-grab"
+                        >
+                            <div className="rounded-md p-3 bg-linear-to-l from-gray-500 to-green-700">
+                                <h1 className="md:text-7xl text-3xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">
+                                    Andrew
+                                </h1>
+                            </div>
+                        </motion.div>
+                    )}
+                </AnimatePresence>
 
 
-                <section className='flex justify-end items-center flex-col min-h-screen'>
-                    {/* <button
-                    onClick={toggleMicrophone}
-                    //   disabled={!localMediaStreamRef.current?false:true}
-                    className="bg-zinc-700 px-6 py-3 rounded-lg"
-                >
-                    {micStatus ? "Mute" : "Unmute"}
-                </button> */}
+
+                <section className="absolute bottom-6 left-0 w-full flex flex-wrap justify-center items-center gap-4 z-50">
+
+                    <Button
+                        className="px-8 py-3"
+                        onClick={startScreenSharing}
+                    >
+                        Share
+                    </Button>
+                    <Button
+                        className="px-8 py-3"
+                        onClick={toggleMicrophone}
+                        disabled={status === "Not connected" || status === "Unable to initialize call"}
+                    >
+                        {micStatus ? <Mic /> : <MicOff />}
+                    </Button>
+
                     <Dialog>
-                        <DialogTrigger>
-                            <Button
-                                className={`bg-red-600 bottom-0 absolute m-1 text-white font-thin `}>End Call <PhoneIcon />
+                        <DialogTrigger >
+                            <Button className="bg-red-600 text-white font-medium px-8 py-3 hover:bg-red-700">
+                                End Call <PhoneIcon className="ml-2 h-4 w-4" />
                             </Button>
                         </DialogTrigger>
+
                         <DialogContent>
-                            <h6 className='text-xl text-center p-1'>End the call?</h6>
-                            <div className='flex justify-center items-center gap-2'>
-                                <Button onClick={endCall} className={`bg-red-600 text-white font-thin `}>End Call</Button>
-                                <DialogClose><Button className={`bg-white`}>Cancel</Button></DialogClose>
+                            <h6 className="text-xl text-center p-1">
+                                End the call?
+                            </h6>
+
+                            <div className="flex justify-center items-center gap-2">
+                                <Button onClick={endCall} className="bg-red-600 text-white">
+                                    End Call
+                                </Button>
+
+                                <DialogClose>
+                                    <Button className="bg-white text-black">
+                                        Cancel
+                                    </Button>
+                                </DialogClose>
                             </div>
                         </DialogContent>
                     </Dialog>
+
                 </section>
 
             </main>

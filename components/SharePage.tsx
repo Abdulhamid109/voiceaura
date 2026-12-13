@@ -34,10 +34,13 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     const writerQueueRef = useRef<Promise<void>>(Promise.resolve());
     const acceptFileRef = useRef<() => void | null>(null);
     const [incomingFile, setIncomingFile] = useState(null);
-    const [transferProgress, setTransferProgress] = useState(0);
+    const [transferProgress, setTransferProgress] = useState<number | null>(null);
+    const receivedBytesRef = useRef(0);
+
 
     const setUpDataChannel = (channel: RTCDataChannel) => {
         dataChannelRef.current = channel;
+        channel.binaryType = "arraybuffer";
 
         channel.onopen = () => {
             console.log("DataChannel Open !")
@@ -54,6 +57,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
         channel.onmessage = (event) => {
             console.log("Message received:", event.data);
+            IncomingData(event);
         };
     }
 
@@ -200,17 +204,192 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         })
     }
 
-    const SendFile = () =>{
+    const SendFile = async () => {
         const channel = dataChannelRef.current;
 
-        if(!channel || channel.readyState !== "open" || !file){
+        if (!channel || channel.readyState !== "open" || !file) {
             return;
         }
 
         try {
-            
+            // will wait for receivers acceptance (otherwise race condition will hop-on and filewiter error)
+            const accepted = new Promise<void>((resolve) => {
+                acceptFileRef.current = resolve;
+            })
+            channel.send(JSON.stringify({
+                type: "file-start",
+                name: file.name,
+                size: file.size,
+                mimeType: file.type,
+                chunkSize: CHUNK_SIZE
+            }));
+
+            await accepted;
+
+            let offset = 0;
+            // setTransferProgress(0); 
+
+            while (offset < file.size) {
+                await waitForLowBuffer(channel);
+
+                const chunk = file.slice(
+                    offset,
+                    offset + CHUNK_SIZE
+                );
+
+                const buffer = await chunk.arrayBuffer();
+
+                if (channel.readyState !== "open") {
+                    throw new Error("Connection disconnected!");
+                }
+                channel.send(buffer);
+                offset += buffer.byteLength;
+
+                const progress = (offset / file.size) * 100;
+                console.log("Progress -> " + progress.toFixed(2) + "%");
+                const sent = offset - channel.bufferedAmount;
+                setTransferProgress((Math.max(sent, 0) / file.size) * 100);
+            }
+            // setTransferProgress(100); 
+            await waitForLowBuffer(channel);
+
+            channel.send(JSON.stringify({
+                type: "file-end"
+            }));
+            setTransferProgress(null);
+
         } catch (error) {
-            console.error("Something went wrong -> "+error);
+            console.error("Something went wrong -> " + error);
+            setTransferProgress(null);
+        }
+    }
+
+    const IncomingData = async (event: MessageEvent) => {
+        // const channel = dataChannelRef.current;
+
+        if (typeof event.data === "string") {
+            const message = JSON.parse(event.data);
+
+            switch (message.type) {
+                case "file-start":
+                    incommingRef.current = message;
+                    setIncomingFile(message);
+
+                    console.log("Incomming file -> " + message.name);
+                    break;
+
+                case "file-accept":
+                    acceptFileRef?.current?.();
+                    acceptFileRef.current = null;
+                    break;
+
+                case "file-end":
+                    await finishFile();
+                    break;
+
+                case "file-complete":
+                    console.log("Receiver confirmed file completion");
+                    setTransferProgress(100);
+                    setTimeout(() => setTransferProgress(null), 2000);
+                    break;
+            }
+        } else {
+            const buffer = event.data as ArrayBuffer;
+
+            writerQueueRef.current = writerQueueRef.current.then(async () => {
+                if (!writerRef.current) {
+                    throw new Error("File writer not available");
+                }
+
+                await writerRef.current.write(buffer);
+                receivedBytesRef.current += buffer.byteLength;
+                const total = incommingRef.current?.size ?? 0;
+                if (total > 0) {
+                    setTransferProgress((receivedBytesRef.current / total) * 100);
+                }
+            })
+                .catch((err) => {
+                    console.error("Write failed:", err);
+                    throw err;
+                })
+        }
+    }
+
+    const finishFile = async () => {
+        const channel = dataChannelRef.current;
+
+        try {
+            // Wait until all received chunks are written.
+            await writerQueueRef.current;
+
+            // Close the file.
+            await writerRef.current?.close();
+            writerRef.current = null;
+
+            // Clear incoming file information.
+            setIncomingFile(null);
+
+            // Update progress.
+            setTransferProgress(100);
+            setTimeout(() => setTransferProgress(null), 2000);
+
+            // Notify sender.
+            channel?.send(JSON.stringify({
+                type: "file-complete"
+            }));
+
+            console.log("File saved successfully!");
+
+        } catch (error) {
+            console.error("File saving failed:", error);
+
+            await writerRef.current?.abort().catch(() => { });
+            writerRef.current = null;
+        }
+    };
+
+    const acceptIncomingFileData = async () => {
+        const channel = dataChannelRef.current;
+        const metadata = incommingRef.current;
+
+        if (!channel || !metadata) return;
+        if (!(window as any).showSaveFilePicker) {
+            alert("Your browser does not support direct file saving(Use chrome).");
+            return;
+        }
+
+        try {
+            const handle = await (window as any).showSaveFilePicker({
+                suggestedName: metadata.name
+            });
+            const writable = await handle.createWritable();
+            writerRef.current = writable;
+            writerQueueRef.current = Promise.resolve();
+            receivedBytesRef.current = 0;
+            setTransferProgress(0);
+            channel.send(JSON.stringify({
+                type: "file-accept"
+            }));
+            setIncomingFile(null);
+            toast.add({
+                title: "File accepted"
+            });
+            console.log("Ready to receive file!");
+        } catch (error) {
+            console.log("File transfer failed " + error);
+        }
+    }
+
+    const IncomingFiletranferCancel = () => {
+        try {
+            setIncomingFile(null);
+            console.log("file-transfer terminated");
+            // channel.close();
+            toast.add({
+                title: "File transfer cancelled"
+            })
+        } catch (error) {
+            console.log("something went wrong -> " + error);
         }
     }
 
@@ -327,6 +506,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
 
                     setStatus("Other participant disconnected");
+                    setTransferProgress(100);
+                    setTimeout(() => setTransferProgress(null), 2000);
                 });
 
                 socket.on("error-message", (message) => {
@@ -377,27 +558,6 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         };
 
     }, [roomid,]);
-
-
-    //dummy for testing the message bidirecctional message sending
-    const sendTestMessage = () => {
-        const channel = dataChannelRef.current;
-
-        if (channel?.readyState !== "open") {
-            console.log("DataChannel is not ready");
-            return;
-        }
-
-        channel.send(JSON.stringify({
-            type: "share-request",
-
-        }));
-
-    };
-
-    
-
-
 
     return (
         <div className='flex flex-col'>
@@ -478,6 +638,25 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                     </div>
                 </section>
                 <p className='text-center text-[12px] animate-pulse'>{status}</p>
+                {
+                    incomingFile && (
+                        <div className='flex p-2 bg-gray-900 rounded-md flex-col justify-center items-center gap-2'>
+                            <div className='flex p-2 flex-col justify-center items-center gap-2'>
+                                <div className='flex justify-center items-start flex-col'>
+                                    <p>Name : {incomingFile?.name}</p>
+                                    <p className='text-[12px]'>Size :{(Number(incomingFile?.size) / 1024).toFixed(2)} Kib</p>
+                                </div>
+                                <div className='flex justify-center items-center gap-2'>
+                                    <Button onClick={acceptIncomingFileData}>Accept</Button>
+                                    <Button className="bg-red-500 text-white hover:bg-red-700" onClick={() => {
+                                        IncomingFiletranferCancel()
+
+                                    }}>Cancel</Button>
+                                </div>
+                            </div>
+                        </div>
+                    )
+                }
                 <section className='flex justify-center items-center flex-col mt-10'>
                     <input
                         onChange={handleFileChange}
@@ -496,13 +675,22 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                             </button>
 
                             {/* <p className="text-xs mt-2">{''}</p> */}
-                            <Button onClick={sendTestMessage}
+                            <Button onClick={SendFile}
                             // className={`w-full p-2 font-sans font-thin text-sm md:text-[15px] backdrop-blur-2xl shadow-2xl shadow-black border rounded-md mt-2 ${disabled ? 'bg-black/20 cursor-not-allowed' : 'bg-black/10 hover:bg-black/40 hover:scale-105 hover:transition-all hover:duration-200'}`}
                             >Start Sending
                             </Button>
                         </div>
                     )}
                 </section>
+                {transferProgress !== null && (
+                    <div className="w-full max-w-md self-center">
+                        <div className="h-2 rounded bg-zinc-700 overflow-hidden">
+                            <div className="h-full bg-green-500 transition-[width] duration-100"
+                                style={{ width: `${transferProgress}%` }} />
+                        </div>
+                        <p className="text-center text-xs mt-1">{transferProgress.toFixed(2)}%</p>
+                    </div>
+                )}
                 <p className='text-center text-xl'>or</p>
                 <p className='text-center text-xl p-2'>Copy and Send to link to the receiver for establishing the Sharing Connection</p>
                 <section className='flex justify-center items-center'>
