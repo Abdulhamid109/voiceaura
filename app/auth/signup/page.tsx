@@ -48,7 +48,7 @@ const Page = () => {
         }
     }
     return (
-    <div className='flex flex-col justify-center items-center max-w-full m-15'>
+    <div className='flex flex-col justify-center items-center max-w-full m-15 md:p-10'>
         <section className='max-w-full flex flex-col justify-center items-center gap-3'>
             <h1 className='text-5xl w-full text-center font-bold p-2 bg-linear-to-br from-blue-500 to-red-900 text-transparent bg-clip-text'>VoiceAura</h1>
             <h3 className='text-xl'>Create your new Account</h3>

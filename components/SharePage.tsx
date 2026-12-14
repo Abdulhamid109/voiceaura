@@ -1,7 +1,7 @@
 "use client"
 import React, { useEffect, useRef, useState } from 'react'
 import { Button } from './ui/button'
-import { Check, Copy, X } from 'lucide-react'
+import { Check, Copy, Send, X } from 'lucide-react'
 import { toast } from './ui/toast'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from './ui/drawer'
 import { FacebookShareButton, FacebookIcon, XShareButton, XIcon, WhatsappShareButton, WhatsappIcon, FacebookMessengerShareButton, FacebookMessengerIcon, ThreadsShareButton, ThreadsIcon, EmailShareButton, EmailIcon } from "react-share";
@@ -9,7 +9,12 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import QrCreator from 'qr-creator';
 import { Socket } from 'socket.io-client'
 import { createSocket } from '@/utils/socket'
-
+import {
+    Download,
+    Upload,
+    FileUp,
+    File
+} from "lucide-react";
 
 
 const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
@@ -71,7 +76,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
     const handleURLCopy = async () => {
         try {
-            const URL = `localhost:3000/share/${room}/${roomid}`;
+            const URL = `${window.location.origin}/share/${room}/${roomid}`;
             await navigator.clipboard.writeText(URL);
             setCopyStatus(true);
             toast.add({
@@ -559,151 +564,293 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
     }, [roomid,]);
 
-    return (
-        <div className='flex flex-col'>
-            {/* <Navbar/> */}
-            <main className='p-10 flex flex-col justify-center gap-10'>
-                <section className='flex justify-around items-center '>
-                    <p className='text-3xl'>Share Your files securly!</p>
-                    <div className='flex justify-center items-center gap-2'>
-                        <Dialog>
-                            <DialogTrigger >
-                                <Button className="bg-green-600 text-white hover:bg-green-800">
-                                    Receiver QR
-                                </Button>
-                            </DialogTrigger>
+    
+return (
+    <main className="min-h-screen w-full bg-zinc-950 text-white overflow-x-hidden">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
 
-                            <DialogContent>
-                                <DialogHeader>
-                                    <DialogTitle className="text-center">
-                                        Receiver QR Generator
-                                    </DialogTitle>
-                                </DialogHeader>
+            <header className="flex flex-col gap-5 sm:flex-row sm:justify-between sm:items-center mb-8">
+                <div>
+                    <p className="text-xs uppercase tracking-[3px] text-blue-400 font-semibold mb-2">
+                        Voiceaura / P2P Transfer
+                    </p>
+                    <h1 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                        Share your files securely.
+                    </h1>
+                    <p className="text-sm text-zinc-400 mt-2">
+                        Transfer files directly between devices.
+                    </p>
+                </div>
 
-                                <section className="flex justify-center items-center">
-                                    <div ref={renderQr}></div>
-                                </section>
-                            </DialogContent>
-                        </Dialog>
-                        <Button className='bg-blue-600 text-white hover:bg-blue-800' title='Convert Your file into the shareble link'>Publish Your File</Button>
+                <div className="grid grid-cols-3 sm:flex gap-2">
+                    <Dialog>
+                        <DialogTrigger>
+                            <Button className="bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-white rounded-xl px-3 sm:px-4 h-11">
+                                <span className="hidden sm:inline mr-2">Receiver</span>
+                                QR
+                            </Button>
+                        </DialogTrigger>
 
-                        <Drawer
-                            swipeDirection={"down"}
-                        >
-                            <DrawerTrigger><Button className='bg-blue-600 text-white hover:bg-blue-800' title='Share Your link to your peers via 3rd party apps'>share Link</Button>
-                            </DrawerTrigger>
-                            <DrawerContent>
-                                <DrawerHeader>
-                                    <DrawerTitle >Share Your link to Your Peers</DrawerTitle>
-                                    {/* <DrawerDescription>fdjf</DrawerDescription> */}
-                                </DrawerHeader>
-                                <div className='flex flex-col justify-center items-center gap-2 m-10'>
-                                    <section className='flex justify-center items-center '>
-                                        <div className='flex justify-center items-center gap-2 bg-zinc-500 p-4 rounded-full'>
-                                            <p>{`localhost:3000/share/${room}/${roomid}`}</p>
-                                            {
-                                                copyStatus ? <Check size={18} /> : <Copy onClick={handleURLCopy} size={18} />
-                                            }
-                                        </div>
-                                    </section>
-                                    <div className='flex justify-center items-center gap-2 m-5'>
-                                        <FacebookShareButton url={shareUrl} aria-label="Share this page on Facebook">
-                                            <FacebookIcon size={32} />
-                                        </FacebookShareButton>
+                        <DialogContent className="w-[calc(100%-24px)] max-w-sm rounded-2xl bg-zinc-950 border-zinc-800 text-white">
+                            <DialogHeader>
+                                <DialogTitle className="text-center">
+                                    Receiver QR Generator
+                                </DialogTitle>
+                            </DialogHeader>
 
-                                        <XShareButton url={shareUrl} text="Read this next" aria-label="Share on X">
-                                            <XIcon size={32} />
-                                        </XShareButton>
+                            <section className="flex justify-center items-center p-5">
+                                <div ref={renderQr} className="bg-white p-3 rounded-xl max-w-full overflow-hidden" />
+                            </section>
+                            <p className="text-xs text-zinc-400 text-center">
+                                Scan this QR code to connect with the receiver.
+                            </p>
+                        </DialogContent>
+                    </Dialog>
 
-                                        <WhatsappShareButton url={shareUrl} aria-label='Share this page on whatsapp'>
-                                            <WhatsappIcon size={32} />
-                                        </WhatsappShareButton>
+                    <Button
+                        className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-11 px-3 sm:px-4"
+                        title="Convert your file into a shareable link"
+                    >
+                        <span className="hidden sm:inline">Publish</span>
+                        <span className="sm:hidden">Publish</span>
+                    </Button>
 
-                                        <FacebookMessengerShareButton appId={process.env.FB_APP_ID!} url={shareUrl} aria-label='share on fb messenger'>
-                                            <FacebookMessengerIcon size={32} />
-                                        </FacebookMessengerShareButton>
+                    <Drawer swipeDirection="down">
+                        <DrawerTrigger>
+                            <Button className="bg-zinc-800 border border-zinc-700 hover:bg-zinc-700 text-white rounded-xl h-11 px-3 sm:px-4">
+                                Share
+                            </Button>
+                        </DrawerTrigger>
 
-                                        <ThreadsShareButton url={shareUrl}>
-                                            <ThreadsIcon size={32} />
-                                        </ThreadsShareButton>
+                        <DrawerContent className="bg-zinc-950 border-zinc-800 text-white">
+                            <DrawerHeader>
+                                <DrawerTitle className="text-center text-xl">
+                                    Share your connection
+                                </DrawerTitle>
+                            </DrawerHeader>
 
-                                        <EmailShareButton url={shareUrl}>
-                                            <EmailIcon size={32} />
-                                        </EmailShareButton>
-                                    </div>
+                            <div className="px-4 pb-8 flex flex-col items-center gap-6">
+                                <p className="text-sm text-zinc-400 text-center">
+                                    Send this link to your peer to establish a sharing connection.
+                                </p>
+
+                                <div className="flex items-center w-full max-w-lg gap-2 bg-zinc-900 border border-zinc-800 rounded-xl p-3">
+                                    <p className="text-xs sm:text-sm text-zinc-300 truncate flex-1 min-w-0">
+                                        {shareUrl}
+                                    </p>
+                                    <button
+                                        onClick={handleURLCopy}
+                                        className="shrink-0 p-2 rounded-lg bg-zinc-800 hover:bg-zinc-700"
+                                    >
+                                        {copyStatus ? <Check size={18} className="text-green-400" /> : <Copy size={18} />}
+                                    </button>
                                 </div>
-                            </DrawerContent>
-                        </Drawer>
 
+                                <div className="flex flex-wrap justify-center gap-4">
+                                    <FacebookShareButton url={shareUrl}>
+                                        <FacebookIcon size={38} />
+                                    </FacebookShareButton>
+
+                                    <XShareButton url={shareUrl} text="Read this next">
+                                        <XIcon size={38}/>
+                                    </XShareButton>
+
+                                    <WhatsappShareButton url={shareUrl}>
+                                        <WhatsappIcon size={38}/>
+                                    </WhatsappShareButton>
+
+                                    <FacebookMessengerShareButton appId={process.env.FB_APP_ID!} url={shareUrl}>
+                                        <FacebookMessengerIcon size={38}/>
+                                    </FacebookMessengerShareButton>
+
+                                    <ThreadsShareButton url={shareUrl}>
+                                        <ThreadsIcon size={38}/>
+                                    </ThreadsShareButton>
+
+                                    <EmailShareButton url={shareUrl}>
+                                        <EmailIcon size={38}/>
+                                    </EmailShareButton>
+                                </div>
+                            </div>
+                        </DrawerContent>
+                    </Drawer>
+                </div>
+            </header>
+
+            <div className="flex items-center gap-3 bg-zinc-900/70 border border-zinc-800 rounded-xl px-4 py-3 mb-6">
+                <span className={`w-2.5 h-2.5 rounded-full shrink-0 ${
+                    status.toLowerCase().includes("connected")
+                        ? "bg-green-500"
+                        : "bg-yellow-500 animate-pulse"
+                }`} />
+
+                <p className="text-xs sm:text-sm text-zinc-300 wrap-break-word">
+                    {status}
+                </p>
+            </div>
+
+            {incomingFile && (
+                <section className="mb-6 bg-blue-500/10 border border-blue-500/30 rounded-2xl p-4 sm:p-5">
+                    <div className="flex items-start gap-3 mb-4">
+                        <div className="p-3 bg-blue-500/15 text-blue-400 rounded-xl">
+                            <Download size={23} />
+                        </div>
+
+                        <div className="min-w-0 flex-1">
+                            <h2 className="font-semibold">Incoming file request</h2>
+                            <p className="text-xs text-zinc-400 mt-1 break-all">
+                                {incomingFile.name}
+                            </p>
+                            <p className="text-xs text-zinc-500 mt-1">
+                                {(Number(incomingFile.size) / 1024).toFixed(2)} KB
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="flex gap-2">
+                        <Button
+                            onClick={acceptIncomingFileData}
+                            className="flex-1 bg-blue-600 hover:bg-blue-700 rounded-xl"
+                        >
+                            Accept
+                        </Button>
+
+                        <Button
+                            onClick={IncomingFiletranferCancel}
+                            className="flex-1 bg-red-500 hover:bg-red-700 rounded-xl"
+                        >
+                            Cancel
+                        </Button>
                     </div>
                 </section>
-                <p className='text-center text-[12px] animate-pulse'>{status}</p>
-                {
-                    incomingFile && (
-                        <div className='flex p-2 bg-gray-900 rounded-md flex-col justify-center items-center gap-2'>
-                            <div className='flex p-2 flex-col justify-center items-center gap-2'>
-                                <div className='flex justify-center items-start flex-col'>
-                                    <p>Name : {incomingFile?.name}</p>
-                                    <p className='text-[12px]'>Size :{(Number(incomingFile?.size) / 1024).toFixed(2)} Kib</p>
-                                </div>
-                                <div className='flex justify-center items-center gap-2'>
-                                    <Button onClick={acceptIncomingFileData}>Accept</Button>
-                                    <Button className="bg-red-500 text-white hover:bg-red-700" onClick={() => {
-                                        IncomingFiletranferCancel()
+            )}
 
-                                    }}>Cancel</Button>
-                                </div>
-                            </div>
-                        </div>
-                    )
-                }
-                <section className='flex justify-center items-center flex-col mt-10'>
+            <section className="bg-zinc-900/60 border border-zinc-800 rounded-2xl p-4 sm:p-8">
+
+                <div className="text-center mb-7">
+                    <div className="w-16 h-16 mx-auto rounded-2xl bg-blue-500/10 text-blue-400 flex justify-center items-center mb-4">
+                        <Upload size={30} />
+                    </div>
+
+                    <h2 className="text-xl font-semibold">
+                        Send a file
+                    </h2>
+
+                    <p className="text-sm text-zinc-400 mt-2">
+                        Select a file from your device to start sharing.
+                    </p>
+                </div>
+
+                <label className="flex flex-col justify-center items-center text-center gap-3 p-7 sm:p-10 border-2 border-dashed border-zinc-700 hover:border-blue-500 rounded-2xl cursor-pointer transition-colors bg-zinc-950/60">
+                    <FileUp size={32} className="text-zinc-400" />
+
+                    <div>
+                        <p className="font-medium text-sm">
+                            Choose a file from your device
+                        </p>
+                        <p className="text-xs text-zinc-500 mt-1">
+                            Browse files to upload
+                        </p>
+                    </div>
+
                     <input
+                        type="file"
                         onChange={handleFileChange}
-                        className='p-5 bg-zinc-900 rounded-md' type="file" title='Upload your files' />
-                    {file && (
-                        <div className="w-full max-w-md gap-2 flex flex-col items-center justify-center p-3 mt-3 rounded-md bg-white/10 backdrop-blur-2xl shadow-xl shadow-black text-white/90 transition-all duration-200 relative">
-                            <div className="flex flex-col items-center">
-                                <p className="text-xs md:text-sm font-thin break-all text-center">{fileName}</p>
-                                <p className="text-[10px] opacity-70">{(file.size / 1024).toFixed(2)} KB</p>
+                        className="hidden"
+                    />
+                </label>
+
+                {file && (
+                    <div className="mt-5 p-4 rounded-xl bg-zinc-950 border border-zinc-800">
+                        <div className="flex items-center gap-3">
+                            <div className="p-3 rounded-xl bg-blue-500/10 text-blue-400">
+                                <File size={22} />
                             </div>
+
+                            <div className="flex-1 min-w-0">
+                                <p className="text-sm font-medium truncate">
+                                    {fileName}
+                                </p>
+                                <p className="text-xs text-zinc-500 mt-1">
+                                    {(file.size / 1024).toFixed(2)} KB
+                                </p>
+                            </div>
+
                             <button
                                 onClick={() => setFile(null)}
-                                className="absolute top-0 right-0 p-1 text-white/70 hover:text-red-400 transition-all"
+                                className="p-2 text-zinc-400 hover:text-red-400"
                             >
-                                <X size={18} />
+                                <X size={19} />
                             </button>
+                        </div>
 
-                            {/* <p className="text-xs mt-2">{''}</p> */}
-                            <Button onClick={SendFile}
-                            // className={`w-full p-2 font-sans font-thin text-sm md:text-[15px] backdrop-blur-2xl shadow-2xl shadow-black border rounded-md mt-2 ${disabled ? 'bg-black/20 cursor-not-allowed' : 'bg-black/10 hover:bg-black/40 hover:scale-105 hover:transition-all hover:duration-200'}`}
-                            >Start Sending
-                            </Button>
-                        </div>
-                    )}
-                </section>
-                {transferProgress !== null && (
-                    <div className="w-full max-w-md self-center">
-                        <div className="h-2 rounded bg-zinc-700 overflow-hidden">
-                            <div className="h-full bg-green-500 transition-[width] duration-100"
-                                style={{ width: `${transferProgress}%` }} />
-                        </div>
-                        <p className="text-center text-xs mt-1">{transferProgress.toFixed(2)}%</p>
+                        <Button
+                            onClick={SendFile}
+                            className="w-full mt-5 h-12 rounded-xl bg-blue-600 hover:bg-blue-700"
+                        >
+                            <Send size={17} className="mr-2" />
+                            Start Sending
+                        </Button>
                     </div>
                 )}
-                <p className='text-center text-xl'>or</p>
-                <p className='text-center text-xl p-2'>Copy and Send to link to the receiver for establishing the Sharing Connection</p>
-                <section className='flex justify-center items-center'>
-                    <div className='flex justify-center items-center gap-2 bg-zinc-900 p-4 rounded-full'>
-                        <p>{`localhost:3000/share/${room}/${roomid}`}</p>
-                        {
-                            copyStatus ? <Check size={18} /> : <Copy onClick={handleURLCopy} size={18} />
-                        }
+
+                {transferProgress !== null && (
+                    <div className="mt-6">
+                        <div className="flex justify-between text-xs mb-2">
+                            <span className="text-zinc-400">Transfer progress</span>
+                            <span className="text-green-400 font-semibold">
+                                {transferProgress.toFixed(2)}%
+                            </span>
+                        </div>
+
+                        <div className="h-2.5 rounded-full bg-zinc-800 overflow-hidden">
+                            <div
+                                className="h-full bg-green-500 rounded-full transition-[width] duration-100"
+                                style={{ width: `${transferProgress}%` }}
+                            />
+                        </div>
                     </div>
-                </section>
-            </main>
+                )}
+            </section>
+
+            <section className="mt-8">
+                <div className="text-center mb-5">
+                    <p className="text-xs text-blue-400 uppercase tracking-widest font-semibold">
+                        Or connect manually
+                    </p>
+                    <h3 className="text-lg font-semibold mt-2">
+                        Share your connection link
+                    </h3>
+                    <p className="text-xs text-zinc-500 mt-2">
+                        Copy and send this link to your receiver.
+                    </p>
+                </div>
+
+                <div className="flex items-center gap-2 bg-zinc-900 border border-zinc-800 rounded-xl p-2">
+                    <p className="text-xs sm:text-sm text-zinc-400 truncate flex-1 min-w-0 px-2">
+                        {shareUrl}
+                    </p>
+
+                    <Button
+                        onClick={handleURLCopy}
+                        className="shrink-0 rounded-lg bg-blue-600 hover:bg-blue-700"
+                        size="sm"
+                    >
+                        {copyStatus ? <Check size={17} /> : <Copy size={17} />}
+                        <span className="ml-2 hidden sm:inline">
+                            {copyStatus ? "Copied" : "Copy"}
+                        </span>
+                    </Button>
+                </div>
+            </section>
+
+            <footer className="mt-12 text-center text-xs text-zinc-600">
+                Voiceaura · Peer-to-peer file sharing
+            </footer>
         </div>
-    )
+    </main>
+)
+
 }
 
 export default SharePage

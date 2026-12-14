@@ -6,13 +6,8 @@ import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '
 import { Phone, Send, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation'
 import React, { Suspense, useEffect, useState } from 'react';
-// import crypto from "crypto";
-// import { Socket } from 'socket.io-client';
 
 const Page = () => {
-    // const { id } = useParams();
-
-
     const [uidCheck, setuidCheck] = useState<boolean>(true);
     const [email, setEmail] = useState<string>("");
     const [name, setName] = useState<string>("");
@@ -48,148 +43,197 @@ const Page = () => {
         uidcheck();
     }, []);
 
-    // named-based roomid generation
-//     function slugify(name: string) {
-//     return name
-//         .toLowerCase()
-//         .trim()
-//         .replace(/[^a-z0-9]+/g, "-")
-//         .replace(/^-+|-+$/g, "");
-// }
+    
+return (
+    uidCheck ? (
+        <Suspense>
+            <main className="min-h-screen w-full bg-zinc-950 text-white overflow-x-hidden">
+                <Navbar />
 
-// async function roomIdFromName(name: string) {
-//     const slug = slugify(name);
+                <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
 
-//     if (!slug) {
-//         throw new Error("Invalid room name");
-//     }
+                    <header className="mb-9 sm:mb-12 text-center sm:text-left">
+                        <p className="text-xs sm:text-sm text-blue-400 font-medium tracking-widest uppercase mb-2">
+                            Communication workspace
+                        </p>
+                        <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight">
+                            What would you like to do?
+                        </h1>
+                        <p className="text-sm sm:text-base text-zinc-400 mt-2">
+                            Connect, communicate and share files securely.
+                        </p>
+                    </header>
 
-//     const data = new TextEncoder().encode(slug);
+                    <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
 
-//     const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-
-//     const hash = Array.from(new Uint8Array(hashBuffer))
-//         .map(byte => byte.toString(16).padStart(2, "0"))
-//         .join("")
-//         .slice(0, 6);
-
-//     return `${slug}-${hash}`;
-// }
-
-// const JoinMeeting = async (roomId) => {
-//     try {
-//         const socket = createSocket();
-
-//         socketRef.current = socket;
-
-//         // Wait for the actual Socket.IO connection
-//         // await new Promise<void>((resolve, reject) => {
-//         //     socket.once("connect", () => resolve());
-//         //     socket.once("connect_error", reject);
-
-//         // });
-//         socket.connect();
-//         socket.on("connect", () => {
-//                 console.log("Connected to signalling server!");
-//                 console.log("Socket ID:", socket.id);
-
-
-//                 console.log("Connected:", socket.id);
-//                 console.log("Room ID:", roomId);
-                
-                        
-//                         // const roomId = Math.random().toString(36).slice(2, 10);
-//                         // const roomId = await roomIdFromName(roomName);
-                
-                
-//                         socket.emit("join-room", { "roomID":roomId });
-//                         // Register response listener before joining
-//                         socket.once("room-joined", (data) => {
-//                             console.log("Successfully joined:", data);
-//                             setRoomID(roomId);
-//                         });
-
-//                         //notifying the peers
-//                         socket.on("notify-peers",(data)=>{
-//                             console.log("Peers joined id -> "+data.peerId)
-//                         })
-                
-//             });
-
-//             // listen the notification of the users joining into the room
-
-//     } catch (error) {
-//         console.error("Join meeting error:", error);
-//     }
-// };
-    return (
-        uidCheck ? (
-            <Suspense>
-                <div>
-                    <Navbar />
-                    <section className='flex justify-center items-center max-w-full gap-8 mt-15 flex-wrap'>
-                        <Dialog onOpenChange={UIDValidation} >
+                        <Dialog onOpenChange={UIDValidation}>
                             <DialogTrigger>
-                                <div className='hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
-                                    <Phone />
-
-                                    <h5 className='font-semibold'>
-                                        Initiate voice Call
-                                    </h5>
-                                </div>
+                                <button className="group w-full min-h-37.5 sm:min-h-47.5 p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-linear-to-br from-zinc-800 to-zinc-900 hover:border-blue-500/60 hover:bg-zinc-800 transition-all duration-300 text-left">
+                                    <div className="w-12 h-12 rounded-xl bg-blue-500/15 text-blue-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                                        <Phone size={23} />
+                                    </div>
+                                    <h2 className="font-semibold text-lg">
+                                        Audio Call
+                                    </h2>
+                                    <p className="text-sm text-zinc-400 mt-1">
+                                        Start a voice communication session.
+                                    </p>
+                                </button>
                             </DialogTrigger>
-                            <DialogContent showCloseButton={false}>
-                                <DialogTitle>
-                                    <h6 className='text-xl text-center'>Start Your Audio Communication</h6>
-                                </DialogTitle>
-                                <input type="text" placeholder='Name' value={name} className='p-4 min-w-[40ch] rounded-2xl focus:outline focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
-                                <input type="text" placeholder='Gmail' disabled value={email} className='p-4 min-w-[40ch] rounded-2xl focus:outline focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
-                                <input type="text"
-                                    onChange={(e) => setRoomName(e.target.value)}
-                                    placeholder='RoomName' className='p-4 min-w-[40ch] rounded-2xl focus:outline  focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
 
-                                <input type="email" placeholder='Recipient email address' className='p-4 min-w-[40ch] rounded-2xl focus:outline  focus:border focus:border-blue-900 tracking-wider  bg-zinc-950' />
-                                <DialogClose>
-                                    <Button className={'w-full'} onClick={() => {
-                                    //the random roomid should be created and need to emit the websocket connection from here
-                                    const roomid = crypto.randomUUID();
-                                    console.log("roomid -> "+roomid);
-                                    // JoinMeeting(roomid);
-                                    router.push(`/call/${roomName}/${roomid}`);
-                                }} >Start Meeting</Button>
-                                </DialogClose>
+                            <DialogContent className="w-[calc(100%-24px)] max-w-md rounded-2xl bg-zinc-950 border border-zinc-800 text-white p-5 sm:p-6">
+                                <DialogTitle className="text-xl font-semibold text-center mb-3">
+                                    Start an Audio Call
+                                </DialogTitle>
+
+                                <div className="flex flex-col gap-3">
+                                    <div>
+                                        <label className="text-xs text-zinc-400 mb-1.5 block">
+                                            Your name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            placeholder="Name"
+                                            value={name}
+                                            readOnly
+                                            className="w-full min-w-0 p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 outline-none text-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-zinc-400 mb-1.5 block">
+                                            Your email
+                                        </label>
+                                        <input
+                                            type="email"
+                                            disabled
+                                            value={email}
+                                            className="w-full min-w-0 p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 text-zinc-500 text-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-zinc-400 mb-1.5 block">
+                                            Room name
+                                        </label>
+                                        <input
+                                            type="text"
+                                            value={roomName}
+                                            onChange={(e) => setRoomName(e.target.value)}
+                                            placeholder="Enter room name"
+                                            className="w-full min-w-0 p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-blue-500 outline-none text-sm"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="text-xs text-zinc-400 mb-1.5 block">
+                                            Recipient email
+                                        </label>
+                                        <input
+                                            type="email"
+                                            placeholder="example@gmail.com"
+                                            className="w-full min-w-0 p-3.5 rounded-xl bg-zinc-900 border border-zinc-800 focus:border-blue-500 outline-none text-sm"
+                                        />
+                                    </div>
+
+                                    <DialogClose>
+                                        <Button
+                                            disabled={!roomName.trim()}
+                                            className="w-full h-12 rounded-xl mt-2 bg-blue-600 hover:bg-blue-700"
+                                            onClick={() => {
+                                                const roomid = crypto.randomUUID();
+                                                router.push(`/call/${encodeURIComponent(roomName.trim())}/${roomid}`);
+                                            }}
+                                        >
+                                            Start Meeting
+                                        </Button>
+                                    </DialogClose>
+                                </div>
                             </DialogContent>
                         </Dialog>
-                        <div className='hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
-                            <Video />
-                            <h5 className='font-semibold'>Initiate voice Call</h5>
-                        </div>
-                        <div 
-                        onClick={()=>{
-                            const roomid = crypto.randomUUID();
-                            router.push(`/share/fileShare/${roomid}`);
-                        }}
-                        className='cursor-pointer hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-gray-500 to-gray-800 flex flex-col justify-center items-center gap-4 p-10 rounded-xl backdrop-blur-2xl shadow-2xl shadow-black/15'>
-                            <Send />
-                            <h5 className='font-semibold'>Initiate File sharing <span className='font-thin text-[13px] text-red-800'>(beta)</span></h5>
-                        </div>
-                    </section>
-                    <div className='flex justify-center items-center mt-15'>
-                        or
-                    </div>
-                    <section className='max-w-full flex justify-center items-center mt-10'>
-                        <input type="url" placeholder='Paste Your meeting Link' className='p-4 min-w-[40ch] rounded-2xl focus:outline mt-2 focus:border focus:border-blue-900 tracking-wider  bg-zinc-900' />
-                    </section>
-                    <section className='max-w-full flex justify-center items-center mt-10'>
-                        <button className='rounded-full p-2 hover:bg-linear-to-t hover:from-blue-700 hover:to-blue-900 hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-blue-900 to-blue-500'>Start new communication</button>
 
+                        <button className="group w-full min-h-37.5 sm:min-h-47.5 p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-linear-to-br from-zinc-800 to-zinc-900 hover:border-purple-500/60 transition-all duration-300 text-left">
+                            <div className="w-12 h-12 rounded-xl bg-purple-500/15 text-purple-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                                <Video size={23} />
+                            </div>
+                            <h2 className="font-semibold text-lg">
+                                Video Call
+                            </h2>
+                            <p className="text-sm text-zinc-400 mt-1">
+                                Connect face-to-face with others.
+                            </p>
+                        </button>
+
+                        <button
+                            onClick={() => {
+                                const roomid = crypto.randomUUID();
+                                router.push(`/share/fileShare/${roomid}`);
+                            }}
+                            className="group w-full min-h-37.5 sm:min-h-47.5 p-5 sm:p-7 rounded-2xl border border-zinc-800 bg-linear-to-br from-zinc-800 to-zinc-900 hover:border-emerald-500/60 transition-all duration-300 text-left sm:col-span-2 lg:col-span-1"
+                        >
+                            <div className="w-12 h-12 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center mb-5 group-hover:scale-110 transition-transform">
+                                <Send size={23} />
+                            </div>
+                            <div className="flex items-center gap-2 flex-wrap">
+                                <h2 className="font-semibold text-lg">
+                                    File Sharing
+                                </h2>
+                                <span className="text-[10px] font-semibold uppercase tracking-wider text-amber-400 bg-amber-400/10 px-2 py-1 rounded-full">
+                                    Beta
+                                </span>
+                            </div>
+                            <p className="text-sm text-zinc-400 mt-1">
+                                Transfer files directly between devices.
+                            </p>
+                        </button>
                     </section>
+
+                    <div className="flex items-center gap-4 my-9 sm:my-12">
+                        <div className="h-px bg-zinc-800 flex-1" />
+                        <span className="text-xs text-zinc-500 uppercase tracking-widest">
+                            Or join an existing session
+                        </span>
+                        <div className="h-px bg-zinc-800 flex-1" />
+                    </div>
+
+                    <section className="max-w-2xl mx-auto">
+                        <div className="p-4 sm:p-6 rounded-2xl border border-zinc-800 bg-zinc-900/60">
+                            <h3 className="font-semibold text-base sm:text-lg mb-2">
+                                Join a meeting
+                            </h3>
+                            <p className="text-sm text-zinc-400 mb-4">
+                                Paste a meeting invitation link to join an existing session.
+                            </p>
+
+                            <div className="flex flex-col sm:flex-row gap-3">
+                                <input
+                                    type="url"
+                                    placeholder="Paste your meeting link"
+                                    className="flex-1 min-w-0 w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 outline-none text-sm"
+                                />
+
+                                <Button className="h-12 w-full sm:w-auto px-7 rounded-xl bg-blue-600 hover:bg-blue-700 whitespace-nowrap">
+                                    Join Meeting
+                                </Button>
+                            </div>
+                        </div>
+                    </section>
+
+                    <footer className="text-center mt-10 text-xs text-zinc-600">
+                        Secure communication • Voiceaura
+                    </footer>
                 </div>
-            </Suspense>
-        ) : (
-            <div className='flex justify-center items-center max-w-full relative top-[10vh] text-xl text-center font-bold'>No Data found with this associated id - </div>
-        )
+            </main>
+        </Suspense>
+    ) : (
+        <div className="min-h-screen bg-zinc-950 flex justify-center items-center px-5 text-center text-zinc-400">
+            <p className="text-base sm:text-lg font-semibold">
+                No data found with this associated ID.
+            </p>
+        </div>
     )
+)
+
 }
 
 export default Page
