@@ -7,8 +7,11 @@ import { GETTOKENDATA } from "@/helpers/getTokenData";
 connect();
 
 export async function GET(request:NextRequest){
+    const uid = GETTOKENDATA(request);
+    if (!uid) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
     try {
-        const uid = await GETTOKENDATA(request);
         console.log("UID - "+uid);
         const UserData = await user.findById(uid);
         return NextResponse.json(
