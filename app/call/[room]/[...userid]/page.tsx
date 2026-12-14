@@ -1,12 +1,17 @@
-import RoomPage from '@/components/RoomPage';
-import { Suspense } from 'react';
+import { Suspense } from "react";
+import RoomPage from "@/components/RoomPage";
 
-export default async function Page({ params }: { params: Promise<{ room: string, userid: string[] }> }) {
-  const { room, userid } = await params;
+type Params = Promise<{ room: string; userid: string[] }>;
+
+export default function Page({ params }: { params: Params }) {
   return (
-  <Suspense fallback={<div>Loading...</div>}>
-    <RoomPage room={room} userid={userid[0]} />
-  </Suspense>
+    <Suspense fallback={<div>Loading...</div>}>
+      <CallLoader params={params} />
+    </Suspense>
   );
 }
 
+async function CallLoader({ params }: { params: Params }) {
+  const { room, userid } = await params;
+  return <RoomPage room={room} userid={userid[0]} />;
+}
