@@ -1,19 +1,20 @@
-import { NextRequest, NextResponse } from "next/server";
-import jwt from 'jsonwebtoken';
+// lib/getTokenData.ts
+import { NextRequest } from "next/server";
+import jwt from "jsonwebtoken";
 
-interface Data{
-    uid:string;
-    email:string;
+interface TokenPayload {
+  uid: string;
+  email: string;
 }
-export async function GETTOKENDATA(request:NextRequest){
-    try {
-        const token = await request.cookies.get('token')?.value;
-        const payloadData = jwt.verify(token!,process.env.SECRET_KEY!) as Data;
-        return payloadData.uid;
-    } catch (error) {
-        return NextResponse.json(
-            {error:"Internal server error ->"+error},
-            {status:500}
-        )
-    }
+
+export function GETTOKENDATA(request: NextRequest): string | null {
+  const token = request.cookies.get("token")?.value;
+  if (!token) return null;
+
+  try {
+    const payload = jwt.verify(token, process.env.SECRET_KEY!) as TokenPayload;
+    return payload.uid;
+  } catch {
+    return null; // expired, tampered or invalid token
+  }
 }
