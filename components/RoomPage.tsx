@@ -351,8 +351,6 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         const pc = createPeerConnection();
 
                         const offer = await pc.createOffer();
-
-                        // IMPORTANT: Offerer sets LOCAL description
                         await pc.setLocalDescription(offer);
 
                         socket?.emit("webrtc-offer", {

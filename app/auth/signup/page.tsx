@@ -1,4 +1,6 @@
 "use client"
+import { Spinner } from '@/components/ui/spinner';
+import { toast } from '@/components/ui/toast';
 import Link from 'next/link'
 import { useRouter } from 'next/navigation';
 import React, { useState } from 'react'
@@ -16,12 +18,15 @@ const Page = () => {
         password:""
     });
 
+    const [loader,setLoader] = useState<boolean>(false);
+
     const [error,setError] = useState<string>("");
     const [bottonStatus,setbottonStatus] = useState<boolean>(false);
     const router = useRouter();
 
     const onSignupSubmit = async(e:React.SubmitEvent) =>{
         e.preventDefault();
+        setLoader(true);
         try {
             const response = await fetch(
                  "/api/auth/signup",
@@ -45,6 +50,12 @@ const Page = () => {
             }
         } catch (error) {
             console.log("Error -> "+error);
+            toast.add({
+                title:"Something went wrong",
+                timeout:5000
+            })
+        } finally{
+            setLoader(false);
         }
     }
     return (
@@ -86,10 +97,10 @@ const Page = () => {
             <label className='text-red-500'>{error}</label>
             <Link className='text-end w-full text-[14px] mt-1 text-red-600' href={"#"}>forget Password</Link>
             {
-                bottonStatus?
-                <button  className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-blue-700 hover:to-blue-900 hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-blue-900 to-blue-500'>Signup</button>
+                loader?
+                <button disabled aria-disabled title='disable'  className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-blue-700 hover:to-blue-900 hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-blue-900 to-blue-500 flex justify-center items-center'>{<Spinner/>}</button>
                 :
-                <button disabled aria-disabled title='disable' className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-gray-700 hover:to-gray-900 hover:transition hover:duration-500 bg-linear-to-t from-blue-900 to-blue-500'>Signup</button>
+                <button type='submit' className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-gray-700 hover:to-gray-900 hover:transition hover:duration-500 bg-linear-to-t from-blue-900 to-blue-500'>Signup</button>
             
             }
             <div className='m-3'>

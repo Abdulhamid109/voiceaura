@@ -3,6 +3,8 @@ import Link from 'next/link'
 import React, { useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useRouter } from 'next/navigation';
+import { toast } from '@/components/ui/toast';
+import { Spinner } from '@/components/ui/spinner';
 
 interface Data{
     email:string;
@@ -17,13 +19,15 @@ const Page = () => {
 
     const [error,setError] = useState<string>("");
     const [button,setbuttonStatus] = useState<boolean>(false);
+    const [loader,setLoader] = useState<boolean>(false);
     const router = useRouter();
     const onLogin = async(e:React.SubmitEvent)=>{
         e.preventDefault();
+        setLoader(true);
         try {
             if(!data.email || !data.password){
                 setError("Kindly enter the full data");
-                setbuttonStatus(false);
+                // setbuttonStatus(false);
                 return;
             }
             const response = await fetch("/api/auth/login",{
@@ -48,6 +52,12 @@ const Page = () => {
             }
         } catch (error) {
             console.log("failed to perform the login functionality -> "+error);
+            toast.add({
+                title:"Something went wrong! try again later",
+                timeout:5000
+            })
+        } finally{
+            setLoader(false);
         }
     }
     const [passwordVisibilyt, setpasswordVisibilyt] = useState<boolean>(false);
@@ -92,10 +102,10 @@ const Page = () => {
                 <Link className='text-end w-full text-[14px] mt-1 text-red-600' href={"#"}>forget Password</Link>
                 <label>{error}</label>
                 {
-                    button?
-                <button className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-blue-700 hover:to-blue-900 hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-blue-900 to-blue-500'>Login</button>
+                    loader ?
+                <button disabled aria-disabled title='disabled'  className='w-full flex justify-center items-center rounded-full p-2 hover:bg-linear-to-t hover:from-blue-700 hover:to-blue-900 hover:transition hover:duration-500 hover:scale-105 bg-linear-to-t from-blue-900 to-blue-500'>{<Spinner/>}</button>
                     :
-                <button disabled aria-disabled title='disabled' className='w-full rounded-full p-2 hover:bg-linear-to-t hover:from-gray-700 hover:to-gray-900 hover:transition hover:duration-500 bg-linear-to-t from-blue-900 to-blue-500'>Login</button>
+                <button type='submit' className='w-full flex justify-center items-center rounded-full p-2 hover:bg-linear-to-t hover:from-gray-700 hover:to-gray-900 hover:transition hover:duration-500 bg-linear-to-t from-blue-900 to-blue-500'>Login</button>
 
                 }
                 <div className='m-3'>
