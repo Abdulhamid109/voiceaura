@@ -85,6 +85,10 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             })
         } catch (error) {
             console.log("Something went wrong ->" + error);
+            toast.add({
+                title: "Something went wrong",
+                timeout: 5000
+            })
         }
     }
 
@@ -377,11 +381,16 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             }));
             setIncomingFile(null);
             toast.add({
-                title: "File accepted"
+                title: "File accepted",
+                timeout:5000
             });
             console.log("Ready to receive file!");
         } catch (error) {
             console.log("File transfer failed " + error);
+            toast.add({
+                title: "File transfer failed",
+                timeout:5000
+            });
         }
     }
 
@@ -391,7 +400,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             console.log("file-transfer terminated");
             // channel.close();
             toast.add({
-                title: "File transfer cancelled"
+                title: "File transfer cancelled",
+                timeout:5000
             })
         } catch (error) {
             console.log("something went wrong -> " + error);
@@ -509,7 +519,6 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                     peerIdRef.current = null;
                     pendingCandidatesRef.current = [];
 
-
                     setStatus("Other participant disconnected");
                     setTransferProgress(100);
                     setTimeout(() => setTransferProgress(null), 2000);
@@ -562,7 +571,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             endCall();
         };
 
-    }, [roomid,]);
+    }, [roomid]);
 
     
 return (

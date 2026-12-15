@@ -184,11 +184,16 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             screenTrack.onended = () => {
                 stopScreenSharing();
                 toast.add({
-                    title: "Screen sharing stopped"
+                    title: "Screen sharing stopped",
+                    timeout:5000
                 })
             }
         } catch (error) {
             console.log("Failed to share the screen -> " + error);
+            toast.add({
+                title:"Peer not connected",
+                timeout:5000
+            })
         }
     }
 
@@ -636,7 +641,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         className="px-8 py-3"
                         onClick={startScreenSharing}
                     >
-                        Share
+                        Share screen
                     </Button>
                     <Button
                         className="px-8 py-3"
