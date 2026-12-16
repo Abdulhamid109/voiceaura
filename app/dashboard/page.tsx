@@ -2,7 +2,7 @@
 "use client"
 import Navbar from '@/components/Navbar';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Phone, Send, Video } from 'lucide-react';
 import { useRouter } from 'next/navigation'
 import React, { Suspense, useEffect, useState } from 'react';
@@ -93,6 +93,7 @@ return (
                                 <DialogTitle className="text-xl font-semibold text-center mb-3">
                                     Start an Audio Call
                                 </DialogTitle>
+                                <DialogDescription><p className='text-center font-bold animate-pulse text-blue-500'>Your Audio will be off by default!</p></DialogDescription>
 
                                 <div className="flex flex-col gap-3">
                                     <div>
@@ -178,6 +179,7 @@ return (
                                 <DialogTitle className="text-xl font-semibold text-center mb-3">
                                     Start an Video Call
                                 </DialogTitle>
+                                <DialogDescription><p className='text-center font-bold animate-pulse text-blue-500'>Your Camera and Audio will be off by default!</p></DialogDescription>
 
                                 <div className="flex flex-col gap-3">
                                     <div>

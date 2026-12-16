@@ -228,72 +228,6 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         }
     }
 
-    // const socketInitialization = async () => {
-    //     try {
-    //         const socket = createSocket();
-    //         socket.connect();
-    //         socket.on("connect", () => {
-    //             console.log("Connected to signalling server!");
-    //             console.log("Socket ID:", socket.id);
-    //         });
-
-    //         socket.emit("uid",({"id":userid}))
-    //     } catch (error) {
-    //         console.log("Error =>" + error);
-    //     }
-    // }
-
-    // const JoinMeeting = async (roomId:string) => {
-    //     try {
-    //         const socket = createSocket();
-
-    //         socketRef.current = socket;
-
-    //         // Wait for the actual Socket.IO connection
-    //         // await new Promise<void>((resolve, reject) => {
-    //         //     socket.once("connect", () => resolve());
-    //         //     socket.once("connect_error", reject);
-
-    //         // });
-    //         socket.connect();
-    //         socket.on("connect", () => {
-    //                 console.log("Connected to signalling server!");
-    //                 console.log("Socket ID:", socket.id);
-
-
-    //                 console.log("Connected:", socket.id);
-    //                 console.log("Room ID:", roomId);
-
-
-    //                         // const roomId = Math.random().toString(36).slice(2, 10);
-    //                         // const roomId = await roomIdFromName(roomName);
-
-
-    //                         socket.emit("join-room", { "roomID":roomId });
-    //                         // Register response listener before joining
-    //                         socket.once("room-joined", (data) => {
-    //                             console.log("Successfully joined:", data);
-    //                             setRoomID(roomId);
-    //                         });
-
-    //                         //notifying the peers
-    //                         socket.on("notify-peers",(data)=>{
-    //                             console.log("Peers joined id -> "+data.peerId)
-    //                         })
-
-    //             });
-
-    //             // listen the notification of the users joining into the room
-
-    //     } catch (error) {
-    //         console.error("Join meeting error:", error);
-    //     }
-    // };
-
-    useEffect(() => {
-        // socketInitialization();
-        // JoinMeeting(userid);
-    }, [])
 
     useEffect(() => {
         let cancelled = false;
@@ -560,7 +494,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             <div className="relative w-screen h-screen overflow-hidden">
                 <section className='flex justify-center flex-col min-h-screen items-center gap-2 p-10'>
                     <h2 className='text-4xl'>Call Completed</h2>
-                    <label>you will be automatically navigated to the dashboard within {Timer}</label>
+                    <label>you will be automatically navigated to the dashboard within <span className='font-bold text-red-500'>{Timer}</span></label>
                     <p>or</p>
                     <Button
                         onClick={() => router.push("/dashboard")}
