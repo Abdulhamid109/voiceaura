@@ -42,7 +42,10 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
             const pc = new RTCPeerConnection({
                 iceServers: [
                     {
-                        urls: "stun:stun.l.google.com:19302"
+                        urls: "stun:stun.cloudflare.com:3478"
+                    },
+                    {
+                        urls: "turn:turn.bettercrewl.ink:3478"
                     }
                 ]
             });
