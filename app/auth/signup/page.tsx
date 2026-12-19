@@ -34,7 +34,7 @@ const Page = () => {
                     method:"POST",
                     body:JSON.stringify({
                         "fName":data.fName,
-                        "email":data.email,
+                        "email":data.email.toLowerCase(),
                         "password":data.password
                     })
                  }

@@ -26,11 +26,210 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const [communicationStatus, setCommunicationStatus] = useState<boolean>(false);
     const [Timer, setTimer] = useState(5);
     const [peerPresent, setPeerPresent] = useState<boolean>(false);
+    const [traggetedLang, settraggetedLang] = useState<string>('hi');
+    const micSenderRef = useRef<RTCRtpSender | null>(null);
+
 
     const router = useRouter();
 
     // ICE candidates may arrive before the remote description.
     const pendingCandidatesRef = useRef<RTCIceCandidateInit[]>([]);
+
+    //translation stuff
+    const translatedAudioRef = useRef<HTMLAudioElement | null>(null);
+    const translationPCRef = useRef<RTCPeerConnection | null>(null);
+    const translationMicRef = useRef<MediaStream | null>(null);
+
+    const startTranslation = async () => {
+        try {
+
+            if (!peerConnectionRef.current) {
+                toast.add({ title: "Connect to a peer first", timeout: 5000 });
+                return;
+            }
+            if (!micStatus) {
+                toast.add({ title: "Kindly on the Mic", timeout: 5000 })
+                return;
+            }
+            if (translationPCRef.current) return
+            const localStream = localMediaStreamRef.current;
+            const micTrack = localStream?.getAudioTracks()[0];
+            if (!localStream || !micTrack) throw new Error("Microphone not ready");
+
+            // setting up the temporay openai credentilas
+            const sessionResponse = await fetch(
+                "/api/translation/session",
+                {
+                    method: "POST",
+                    body: JSON.stringify({
+                        traggetedLang: "en"
+                    })
+                }
+            )
+            if (!sessionResponse.ok) {
+                throw new Error("Could not create translation session");
+            }
+
+            const session = await sessionResponse.json();
+            console.log("Full session response:", JSON.stringify(session, null, 2));
+
+            if (!sessionResponse.ok) {
+                throw new Error(
+                    `Session creation failed: ${JSON.stringify(session)}`
+                );
+            }
+
+            if (!session.value) {
+                throw new Error("Temporary OpenAI client secret is missing");
+            }
+            //seprate webrtc connection for openai
+            const pc = new RTCPeerConnection();
+            translationPCRef.current = pc;
+            pc.addTrack(micTrack, localStream);
+            // localStream.getAudioTracks().forEach((track) => {
+            // });
+            //translated audio
+            // pc.ontrack = async (event) => {
+            //     const voicePC = peerConnectionRef.current;
+
+            //     const audioElement = translatedAudioRef.current;
+            //     const translatedTrack = event.track;
+            //     const translatedAudioStream = event.streams[0] ?? new MediaStream([event.track]); 
+            //     audioElement.srcObject = translatedAudioStream;
+            //     const sender = voicePC.getSenders().find((s) => s.track?.kind === "audio");
+            // if (!sender) throw new Error("No video sender");
+            // sender.replaceTrack(translatedTrack);
+            // }
+            pc.ontrack = async (event) => {
+
+                console.log("OpenAI returned track:", event.track.kind);
+
+                if (event.track.kind !== "audio") return;
+
+                const translatedTrack = event.track;
+                const el = translatedAudioRef.current;
+                if (el) {
+                    el.srcObject = event.streams[0] ?? new MediaStream([translatedTrack]);
+                    el.muted = true; // so you don't hear your own translation
+                    el.play().catch(() => { });
+                }
+
+                const voiceauraPC = peerConnectionRef.current;
+
+                if (!voiceauraPC) {
+                    console.error("Voiceaura connection not found");
+                    return;
+                }
+                const audioSender = micSenderRef.current;
+                // const audioSender = voiceauraPC
+                //     .getSenders()
+                //     .find(sender => sender.track?.kind === "audio");
+
+                if (!audioSender) {
+                    console.error("Voiceaura audio sender not found");
+                    console.log("Current senders:", voiceauraPC.getSenders());
+                    return;
+                }
+
+                try {
+                    await audioSender.replaceTrack(translatedTrack);
+
+                    console.log("SUCCESS: Translated audio is being sent to remote peer");
+                    console.log("Track state:", translatedTrack.readyState);
+                    console.log("Track enabled:", translatedTrack.enabled);
+
+                } catch (error) {
+                    console.error("Track replacement failed:", error);
+                }
+            };
+
+            //received translation events
+            const events = pc.createDataChannel("oai-events");
+            events.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log("OpenAI translation event:", data);
+            }
+
+            // offer negotiaiton
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            if (pc.iceGatheringState !== "complete") {
+                await new Promise<void>((resolve) => {
+                    const checkState = () => {
+                        if (pc.iceGatheringState === "complete") {
+                            pc.removeEventListener("icegatheringstatechange", checkState);
+                            resolve();
+                        }
+                    }
+                    pc.addEventListener("icegatheringstatechange", checkState);
+                    checkState();
+                });
+            }
+
+            //sdp to openai
+            const sdpResponse = await fetch(
+                "https://api.openai.com/v1/realtime/translations/calls",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${session.value}`,
+                        "Content-Type": "application/sdp",
+                    },
+                    body: pc.localDescription?.sdp,
+                }
+            );
+
+            if (!sdpResponse.ok) {
+                throw new Error(
+                    `OpenAI connection failed: ${await sdpResponse.text()}`
+                );
+            }
+
+            // 9. Complete WebRTC connection
+            const answerSdp = await sdpResponse.text();
+
+            await pc.setRemoteDescription({
+                type: "answer",
+                sdp: answerSdp,
+            });
+
+            console.log("Translation connection established!");
+
+
+        } catch (error) {
+            console.log("Something went wrong -> " + error);
+            stopTranslation();
+        }
+    }
+
+    const stopTranslation = () => {
+        translationPCRef.current?.close();
+        translationPCRef.current = null;
+
+        // give the peer the real mic back (don't stop this track, it belongs to the call)
+        const micTrack = localMediaStreamRef.current?.getAudioTracks()[0] ?? null;
+        micSenderRef.current?.replaceTrack(micTrack).catch(() => { });
+
+        if (translatedAudioRef.current) {
+            translatedAudioRef.current.pause();
+            translatedAudioRef.current.srcObject = null;
+        }
+    };
+    // const stopTranslation = () => {
+    //     translationPCRef.current?.close();
+    //     translationPCRef.current = null;
+
+    //     translationMicRef.current?.getTracks().forEach((track) => {
+    //         track.stop();
+    //     });
+    //     translationMicRef.current = null;
+
+    //     if (translatedAudioRef.current) {
+    //         translatedAudioRef.current.pause();
+    //         translatedAudioRef.current.srcObject = null;
+    //     }
+    // };
 
 
     const createPeerConnection = () => {
@@ -59,7 +258,8 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
 
         localStream.getTracks().forEach((track) => {
-            pc.addTrack(track, localStream)
+            const sender = pc.addTrack(track, localStream)
+            if (track.kind === "audio") micSenderRef.current = sender;
         });
 
         // ice candidate event-transmition
@@ -185,14 +385,14 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                 stopScreenSharing();
                 toast.add({
                     title: "Screen sharing stopped",
-                    timeout:5000
+                    timeout: 5000
                 })
             }
         } catch (error) {
             console.log("Failed to share the screen -> " + error);
             toast.add({
-                title:"Peer not connected",
-                timeout:5000
+                title: "Peer not connected",
+                timeout: 5000
             })
         }
     }
@@ -361,6 +561,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
                 socket.on("peer-left", (data) => {
                     console.log("peer-left received", data);
+                    stopTranslation();
 
                     const pc = peerConnectionRef.current;
                     if (pc) {
@@ -370,7 +571,8 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     peerConnectionRef.current = null;
                     peerIdRef.current = null;
                     pendingCandidatesRef.current = [];
- 
+                    micSenderRef.current = null;
+
                     if (remoteAudioRef.current) remoteAudioRef.current.srcObject = null;
                     if (remoteVideoRef.current) {
                         remoteVideoRef.current.pause();
@@ -398,7 +600,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
         return () => {
             cancelled = true;
-
+            stopTranslation();
             socket?.disconnect();
 
             if (socketRef.current === socket) {
@@ -441,6 +643,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         }
 
         peerConnectionRef.current = null;
+        micSenderRef.current = null
 
         // Stop microphone tracks
         localMediaStreamRef.current?.getTracks().forEach((track) => {
@@ -461,10 +664,11 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             remoteAudioRef.current.pause();
             remoteAudioRef.current.srcObject = null;
         }
-
+        stopTranslation();
         setMicStatus(false);
         setStatus("Call ended");
         setPeerPresent(false);
+
         setCommunicationStatus(true);
     };
 
@@ -525,6 +729,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     playsInline
                 // controls
                 />
+                <audio ref={translatedAudioRef} autoPlay playsInline muted />
 
                 <video
                     ref={remoteVideoRef}
@@ -608,6 +813,14 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                             </div>
                         </DialogContent>
                     </Dialog>
+
+                    <Button onClick={startTranslation}>
+                        Start Hindi → English Translation
+                    </Button>
+
+                    <Button onClick={stopTranslation}>
+                        Stop Translation
+                    </Button>
 
                 </section>
 

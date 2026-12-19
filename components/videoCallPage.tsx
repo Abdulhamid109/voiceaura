@@ -45,7 +45,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                         urls: "stun:stun.cloudflare.com:3478"
                     },
                     {
-                        urls: "turn:turn.bettercrewl.ink:3478"
+                        urls: "turn:turn.quickblox.com:3478"
                     }
                 ]
             });
