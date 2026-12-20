@@ -2,12 +2,13 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from './ui/button';
-import { Mic, MicOff, PhoneIcon } from 'lucide-react';
+import { Languages, Mic, MicOff, PhoneIcon } from 'lucide-react';
 import { createSocket } from '@/utils/socket';
 import { Socket } from 'socket.io-client';
 import { useRouter } from 'next/navigation';
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from './ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 import { toast } from './ui/toast';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from './ui/select';
 
 const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     // userid is only the roomid
@@ -27,6 +28,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const [Timer, setTimer] = useState(5);
     const [peerPresent, setPeerPresent] = useState<boolean>(false);
     const [traggetedLang, settraggetedLang] = useState<string>('hi');
+    const [translationStatus, setTranslationStatus] = useState<boolean>(false);
     const micSenderRef = useRef<RTCRtpSender | null>(null);
 
 
@@ -41,16 +43,17 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const translationMicRef = useRef<MediaStream | null>(null);
 
     const startTranslation = async () => {
+        if (!peerConnectionRef.current) {
+            toast.add({ title: "Connect to a peer first", timeout: 5000 });
+            return;
+        }
+        if (!micStatus) {
+            toast.add({ title: "Kindly on the Mic", timeout: 5000 })
+            return;
+        }
+        setTranslationStatus(true);
         try {
 
-            if (!peerConnectionRef.current) {
-                toast.add({ title: "Connect to a peer first", timeout: 5000 });
-                return;
-            }
-            if (!micStatus) {
-                toast.add({ title: "Kindly on the Mic", timeout: 5000 })
-                return;
-            }
             if (translationPCRef.current) return
             const localStream = localMediaStreamRef.current;
             const micTrack = localStream?.getAudioTracks()[0];
@@ -62,7 +65,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                 {
                     method: "POST",
                     body: JSON.stringify({
-                        traggetedLang: "en"
+                        traggetedLang
                     })
                 }
             )
@@ -200,6 +203,8 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         } catch (error) {
             console.log("Something went wrong -> " + error);
             stopTranslation();
+        } finally {
+            setTranslationStatus(false);
         }
     }
 
@@ -692,7 +697,10 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         }
     }, [Timer, communicationStatus, router]);
 
-
+    const languages = [
+        { label: "English", value: "en" },
+        { label: "Hindi", value: "hi" },
+    ]
     return (
         communicationStatus ?
             <div className="relative w-screen h-screen overflow-hidden">
@@ -814,13 +822,36 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         </DialogContent>
                     </Dialog>
 
-                    <Button onClick={startTranslation}>
-                        Start Hindi → English Translation
-                    </Button>
-
-                    <Button onClick={stopTranslation}>
+                    {
+                        translationStatus?<Button onClick={stopTranslation}>
                         Stop Translation
                     </Button>
+                        :<Dialog>
+                        <DialogTrigger> <Button  title='Realtime translation' >Start Translation</Button> </DialogTrigger>
+                        <DialogContent>
+                            <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
+                            <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
+                            <section>
+                                <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
+                                    <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectLabel>Languages</SelectLabel>
+                                            {
+                                                languages.map((lang) => (
+                                                    <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                                                ))
+                                            }
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </section>
+                            <Button onClick={startTranslation}>Start Translation</Button>
+                        </DialogContent>
+                    </Dialog>
+                    }
+
+                    
 
                 </section>
 
