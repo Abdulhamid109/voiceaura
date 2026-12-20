@@ -50,7 +50,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
             if (translationPCRef.current) return;
             const localStream = localMediaStreamRef.current;
             const micTrack = localStream?.getAudioTracks()[0];
-
+            if (!localStream || !micTrack) throw new Error("Microphone not ready");
             const sessionResponse = await fetch(
                 "/api/translation/session",
                 {
@@ -166,11 +166,11 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
         } catch (error) {
             console.log("Something went wrong -> " + error);
             stopTranslation();
-        } 
+        }
     }
 
     const stopTranslation = async () => {
-       translationPCRef.current?.close();
+        translationPCRef.current?.close();
         translationPCRef.current = null;
 
         // give the peer the real mic back (don't stop this track, it belongs to the call)
@@ -217,7 +217,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                     {
                         urls: "stun:stun.l.google.com:19302"
                     },
-                    
+
                 ]
             });
 
@@ -652,7 +652,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                         {status || room}
                     </span>
                 </section>
-                    <audio ref={translatedAudioRef} autoPlay playsInline muted />
+                <audio ref={translatedAudioRef} autoPlay playsInline muted />
 
                 <section className="relative flex-1 min-h-0 bg-zinc-800">
                     <video
@@ -702,33 +702,33 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                         </Dialog>
 
                         {
-                        translationStatus?<Button onClick={stopTranslation}>
-                        Stop Translation
-                    </Button>
-                        :<Dialog>
-                        <DialogTrigger> <Button  title='Realtime translation' >Start Translation</Button> </DialogTrigger>
-                        <DialogContent>
-                            <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
-                            <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
-                            <section>
-                                <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
-                                    <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectLabel>Languages</SelectLabel>
-                                            {
-                                                languages.map((lang) => (
-                                                    <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
-                                                ))
-                                            }
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </section>
-                            <Button onClick={startTranslation}>Start Translation</Button>
-                        </DialogContent>
-                    </Dialog>
-                    }
+                            translationStatus ? <Button onClick={stopTranslation}>
+                                Stop Translation
+                            </Button>
+                                : <Dialog>
+                                    <DialogTrigger> <Button title='Realtime translation' >Start Translation</Button> </DialogTrigger>
+                                    <DialogContent>
+                                        <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
+                                        <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
+                                        <section>
+                                            <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
+                                                <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
+                                                <SelectContent>
+                                                    <SelectGroup>
+                                                        <SelectLabel>Languages</SelectLabel>
+                                                        {
+                                                            languages.map((lang) => (
+                                                                <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                                                            ))
+                                                        }
+                                                    </SelectGroup>
+                                                </SelectContent>
+                                            </Select>
+                                        </section>
+                                        <Button onClick={startTranslation}>Start Translation</Button>
+                                    </DialogContent>
+                                </Dialog>
+                        }
                     </div>
                 </section>
             </main>

@@ -9,12 +9,12 @@ const ALLOWED_LANGUAGES = ["en", "hi"]
 export async function POST(request: NextRequest) {
     try {
         const { traggetedLang } = await request.json();
-        if (!ALLOWED_LANGUAGES.includes(traggetedLang)) {
-            return NextResponse.json(
-                { error: "Unsupported target language" },
-                { status: 400 }
-            );
-        }
+        // if (!ALLOWED_LANGUAGES.includes(traggetedLang)) {
+        //     return NextResponse.json(
+        //         { error: "Unsupported target language" },
+        //         { status: 400 }
+        //     );
+        // }
 
         if (!process.env.OPENAI_API_KEY!) {
             return NextResponse.json(
