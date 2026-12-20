@@ -5,8 +5,9 @@ import { Socket } from 'socket.io-client';
 import { Button } from './ui/button';
 import { Mic, MicOff, PhoneIcon, Share, Video, VideoOff } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { Dialog, DialogClose, DialogContent, DialogTrigger } from './ui/dialog';
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from './ui/dialog';
 import { toast } from './ui/toast';
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from './ui/select';
 
 const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
     const socketRef = useRef<Socket | null>(null);
@@ -27,6 +28,178 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
     const [Timer, setTimer] = useState(5);
     const router = useRouter();
 
+    //translation hooks
+    const [translationStatus, setTranslationStatus] = useState<boolean>(false);
+    const translationPCRef = useRef<RTCPeerConnection | null>(null);
+    const translatedAudioRef = useRef<HTMLAudioElement | null>(null);
+    const [traggetedLang, settraggetedLang] = useState<string>('en');
+    const micSenderRef = useRef<RTCRtpSender | null>(null);
+
+
+    const startTranslation = async () => {
+        if (!peerConnectionRef.current) {
+            toast.add({ title: "Connect to a peer first", timeout: 5000 });
+            return;
+        }
+        if (!micStatus) {
+            toast.add({ title: "Kindly on the Mic", timeout: 5000 })
+            return;
+        }
+        setTranslationStatus(true);
+        try {
+            if (translationPCRef.current) return;
+            const localStream = localMediaStreamRef.current;
+            const micTrack = localStream?.getAudioTracks()[0];
+
+            const sessionResponse = await fetch(
+                "/api/translation/session",
+                {
+                    method: "POST",
+                    body: JSON.stringify({
+                        traggetedLang
+                    })
+                }
+            )
+            if (!sessionResponse.ok) {
+                throw new Error("Could not create translation session");
+            }
+            const session = await sessionResponse.json();
+
+            if (!sessionResponse.ok) {
+                throw new Error(
+                    `Session creation failed: ${JSON.stringify(session)}`
+                );
+            }
+            if (!session.value) {
+                throw new Error("Temporary OpenAI client secret is missing");
+            }
+
+            const pc = new RTCPeerConnection();
+            translationPCRef.current = pc;
+            pc.addTrack(micTrack, localStream);
+
+            pc.ontrack = async (event) => {
+                console.log("OPENAI Track" + event.track.kind);
+                if (event.track.kind !== "audio") return;
+                try {
+                    const translatedTrack = event.track;
+                    const el = translatedAudioRef.current;
+                    if (el) {
+                        el.srcObject = event.streams[0] ?? new MediaStream([translatedTrack]);
+                        el.muted = true; // so you don't hear your own translation
+                        el.play().catch(() => { });
+                    }
+
+                    const voiceauraPC = peerConnectionRef.current;
+
+                    if (!voiceauraPC) {
+                        console.error("Voiceaura connection not found");
+                        return;
+                    }
+
+                    const audioSender = micSenderRef.current;
+                    if (!audioSender) {
+                        console.error("Voiceaura audio sender not found");
+                        console.log("Current senders:", voiceauraPC.getSenders());
+                        return;
+                    }
+
+                    await audioSender.replaceTrack(translatedTrack)
+                } catch (error) {
+                    console.error("Track replacement failed:", error);
+                }
+            }
+
+            const events = pc.createDataChannel("oai-events");
+            events.onmessage = (event) => {
+                const data = JSON.parse(event.data);
+                console.log("OpenAI translation event:", data);
+            }
+
+            const offer = await pc.createOffer();
+            await pc.setLocalDescription(offer);
+
+            if (pc.iceGatheringState !== "complete") {
+                await new Promise<void>((resolve) => {
+                    const checkState = () => {
+                        if (pc.iceGatheringState === "complete") {
+                            pc.removeEventListener("icegatheringstatechange", checkState);
+                            resolve();
+                        }
+                    }
+                    pc.addEventListener("icegatheringstatechange", checkState);
+                    checkState();
+                });
+            }
+
+            const sdpResponse = await fetch(
+                "https://api.openai.com/v1/realtime/translations/calls",
+                {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${session.value}`,
+                        "Content-Type": "application/sdp",
+                    },
+                    body: pc.localDescription?.sdp,
+                }
+            );
+
+            if (!sdpResponse.ok) {
+                throw new Error(
+                    `OpenAI connection failed: ${await sdpResponse.text()}`
+                );
+            }
+
+            // 9. Complete WebRTC connection
+            const answerSdp = await sdpResponse.text();
+
+            await pc.setRemoteDescription({
+                type: "answer",
+                sdp: answerSdp,
+            });
+
+            console.log("Translation connection established!");
+            toast.add({
+                title: "Translation started...",
+                timeout: 2000
+            })
+        } catch (error) {
+            console.log("Something went wrong -> " + error);
+            stopTranslation();
+        } 
+    }
+
+    const stopTranslation = async () => {
+       translationPCRef.current?.close();
+        translationPCRef.current = null;
+
+        // give the peer the real mic back (don't stop this track, it belongs to the call)
+        const micTrack = localMediaStreamRef.current?.getAudioTracks()[0] ?? null;
+        micSenderRef.current?.replaceTrack(micTrack).catch(() => { });
+
+        if (translatedAudioRef.current) {
+            translatedAudioRef.current.pause();
+            translatedAudioRef.current.srcObject = null;
+        }
+        setTranslationStatus(false);
+    }
+
+    const languages = [
+        { label: "English", value: "en" },
+        { label: "Hindi", value: "hi" },
+        { label: "Spanish", value: "es" },
+        { label: "Portuguese", value: "pt" },
+        { label: "French", value: "fr" },
+        { label: "German", value: "de" },
+        { label: "Italian", value: "it" },
+        { label: "Russian", value: "ru" },
+        { label: "Chinese (Mandarin)", value: "zh" },
+        { label: "Japanese", value: "ja" },
+        { label: "Korean", value: "ko" },
+        { label: "Indonesian", value: "id" },
+        { label: "Vietnamese", value: "vi" },
+    ]
+
     const createPeerConnection = () => {
         try {
             if (peerConnectionRef.current) {
@@ -42,18 +215,18 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
             const pc = new RTCPeerConnection({
                 iceServers: [
                     {
-                        urls: "stun:stun.cloudflare.com:3478"
+                        urls: "stun:stun.l.google.com:19302"
                     },
-                    {
-                        urls: "turn:turn.quickblox.com:3478"
-                    }
+                    
                 ]
             });
 
             peerConnectionRef.current = pc;
             //adding the media track
             lMediaStream.getTracks().forEach((track) => {
-                pc.addTrack(track, lMediaStream);
+                const sender = pc.addTrack(track, lMediaStream);
+                if (track.kind === "audio") micSenderRef.current = sender;
+
             });
 
             pc.onicecandidate = (event) => {
@@ -236,6 +409,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
 
                 socket.on("peer-left", (data) => {
                     console.log("peer left", data);
+                    stopTranslation();
                     const pc = peerConnectionRef.current;
                     if (pc) {
                         pc.onconnectionstatechange = null;
@@ -244,6 +418,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                     peerConnectionRef.current = null;
                     peerIdRef.current = null;
                     pendingCandidatesRef.current = [];
+                    micSenderRef.current = null;
 
                     if (remoteVideoRef.current) {
                         remoteVideoRef.current.pause();
@@ -272,7 +447,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
         initializeCall();
         return () => {
             cancelled = true;
-
+            stopTranslation();
             socket?.disconnect();
 
             if (socketRef.current === socket) {
@@ -412,17 +587,19 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
             screenStreamRef.current = null;
             peerIdRef.current = null;
             pendingCandidatesRef.current = [];
+            micSenderRef.current = null;
 
             if (remoteVideoRef.current) {
                 remoteVideoRef.current.pause();
                 remoteVideoRef.current.srcObject = null;
             }
-
+            stopTranslation();
             setMicStatus(false);
             setCameraStatus(false);
             setStatus("Call ended");
             // make the participant as false
             setCommunicationStatus(true);
+
         } catch (error) {
             console.log("Failed to end call");
         }
@@ -475,12 +652,14 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                         {status || room}
                     </span>
                 </section>
+                    <audio ref={translatedAudioRef} autoPlay playsInline muted />
 
                 <section className="relative flex-1 min-h-0 bg-zinc-800">
                     <video
                         ref={localVideoRef}
                         autoPlay
                         playsInline
+                        muted
                         className={`w-full h-full ${isSharing ? "object-contain" : "object-cover -scale-x-100"}`}
                     />
                     <span className="absolute top-2 left-2 text-xs bg-black/60 px-2 py-1 rounded">You</span>
@@ -521,6 +700,35 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                                 </div>
                             </DialogContent>
                         </Dialog>
+
+                        {
+                        translationStatus?<Button onClick={stopTranslation}>
+                        Stop Translation
+                    </Button>
+                        :<Dialog>
+                        <DialogTrigger> <Button  title='Realtime translation' >Start Translation</Button> </DialogTrigger>
+                        <DialogContent>
+                            <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
+                            <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
+                            <section>
+                                <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
+                                    <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectLabel>Languages</SelectLabel>
+                                            {
+                                                languages.map((lang) => (
+                                                    <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                                                ))
+                                            }
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </section>
+                            <Button onClick={startTranslation}>Start Translation</Button>
+                        </DialogContent>
+                    </Dialog>
+                    }
                     </div>
                 </section>
             </main>

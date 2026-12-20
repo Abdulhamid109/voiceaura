@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from "framer-motion";
 import { Button } from './ui/button';
-import { Languages, Mic, MicOff, PhoneIcon } from 'lucide-react';
+import { Languages, Mic, MicOff, PhoneIcon, Share } from 'lucide-react';
 import { createSocket } from '@/utils/socket';
 import { Socket } from 'socket.io-client';
 import { useRouter } from 'next/navigation';
@@ -27,7 +27,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const [communicationStatus, setCommunicationStatus] = useState<boolean>(false);
     const [Timer, setTimer] = useState(5);
     const [peerPresent, setPeerPresent] = useState<boolean>(false);
-    const [traggetedLang, settraggetedLang] = useState<string>('hi');
+    const [traggetedLang, settraggetedLang] = useState<string>('en');
     const [translationStatus, setTranslationStatus] = useState<boolean>(false);
     const micSenderRef = useRef<RTCRtpSender | null>(null);
 
@@ -198,14 +198,16 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             });
 
             console.log("Translation connection established!");
+            toast.add({
+                title:"Translation started...",
+                timeout:2000
+            })
 
 
         } catch (error) {
             console.log("Something went wrong -> " + error);
             stopTranslation();
-        } finally {
-            setTranslationStatus(false);
-        }
+        } 
     }
 
     const stopTranslation = () => {
@@ -220,6 +222,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             translatedAudioRef.current.pause();
             translatedAudioRef.current.srcObject = null;
         }
+        setTranslationStatus(false);
     };
     // const stopTranslation = () => {
     //     translationPCRef.current?.close();
@@ -700,6 +703,17 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const languages = [
         { label: "English", value: "en" },
         { label: "Hindi", value: "hi" },
+        { label: "Spanish", value: "es" },
+        { label: "Portuguese", value: "pt" },
+        { label: "French", value: "fr" },
+        { label: "German", value: "de" },
+        { label: "Italian", value: "it" },
+        { label: "Russian", value: "ru" },
+        { label: "Chinese (Mandarin)", value: "zh" },
+        { label: "Japanese", value: "ja" },
+        { label: "Korean", value: "ko" },
+        { label: "Indonesian", value: "id" },
+        { label: "Vietnamese", value: "vi" },
     ]
     return (
         communicationStatus ?
@@ -786,7 +800,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         className="px-8 py-3"
                         onClick={startScreenSharing}
                     >
-                        Share screen
+                        <Share/>
                     </Button>
                     <Button
                         className="px-8 py-3"
