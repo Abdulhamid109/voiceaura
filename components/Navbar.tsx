@@ -62,9 +62,9 @@ const Navbar = () => {
                         cookieStatus ? <Link href={"/profile"}>Profile</Link> : ""
                     }
 
-                    <li>About</li>
-                    <li>Privacy</li>
-                    <li>Services</li>
+                    <Link href={"/about"}>About</Link>
+                    <Link href={"/privacy"}>Privacy</Link>
+                    <Link href={"/services"}>Services</Link>
 
                     {
                         cookieStatus
@@ -99,9 +99,10 @@ const Navbar = () => {
                             </Link>
                         }
 
-                        <li className="list-none">About</li>
-                        <li className="list-none">Privacy</li>
-                        <li className="list-none">Services</li>
+                        <Link href={"/about"} className="list-none">About</Link>
+                        <Link href={"/privacy"} className="list-none">Privacy</Link>
+                        <Link href={"/services"} className="list-none">Services</Link>
+                        
 
                         <div className="w-full h-px bg-white/10" />
 
