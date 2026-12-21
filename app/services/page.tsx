@@ -1,5 +1,5 @@
-
-import React from "react";
+"use client"
+import React, { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import {
   Phone,
@@ -21,6 +21,12 @@ import {
 import Link from "next/link";
 
 const Page = () => {
+     const [year, setYear] = useState("2026");
+    
+      useEffect(() => {
+        const settingData =()=>setYear(String(new Date().getFullYear()));
+        settingData();
+      }, []);
   const services = [
     {
       icon: Phone,
@@ -370,7 +376,7 @@ const Page = () => {
           </p>
 
           <p className="text-xs text-zinc-600">
-            © {new Date().getFullYear()} Voiceaura. All rights reserved.
+            © {year} Voiceaura. All rights reserved.
           </p>
         </footer>
 

@@ -1,5 +1,5 @@
-
-import React from "react";
+"use client"
+import React, { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import {
   ShieldCheck,
@@ -14,6 +14,12 @@ import {
 } from "lucide-react";
 
 const Page = () => {
+     const [year, setYear] = useState("2026");
+    
+      useEffect(() => {
+        const settingData =()=>setYear(String(new Date().getFullYear()));
+        settingData();
+      }, []);
   const sections = [
     {
       icon: Database,
@@ -226,7 +232,7 @@ const Page = () => {
             One World. One Conversation.
           </p>
           <p className="text-xs text-zinc-600">
-            © {new Date().getFullYear()} Voiceaura
+            © {year} Voiceaura
           </p>
         </footer>
 
