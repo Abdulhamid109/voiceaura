@@ -20,7 +20,7 @@ import {
 import Link from "next/link";
 
 const Page = () => {
-      const [year, setYear] = useState("2026");
+    const [year, setYear] = useState("2026");
 
   useEffect(() => {
     const settingData =()=>setYear(String(new Date().getFullYear()));

@@ -288,19 +288,24 @@ return (
                                 Paste a meeting invitation link to join an existing session.
                             </p>
 
-                            <div className="flex flex-col sm:flex-row gap-3">
-                                <input
+                            <div >
+                                <form className="flex flex-col sm:flex-row gap-3">
+                                    <input
                                     type="url"
                                     onChange={(e)=>setMeetingURL(e.target.value)}
                                     placeholder="Paste your meeting link"
+                                    required
+                                    title='Kindly paste your meeting link'
                                     className="flex-1 min-w-0 w-full p-3.5 rounded-xl bg-zinc-950 border border-zinc-800 focus:border-blue-500 outline-none text-sm"
                                 />
 
                                 <Button
+                                type='submit'
                                 onClick={()=>{router.push(meetingURL)}}
                                 className="h-12 w-full text-white sm:w-auto px-7 rounded-xl bg-blue-600 hover:bg-blue-700 whitespace-nowrap">
                                     Join Meeting
                                 </Button>
+                                </form>
                             </div>
                         </div>
                     </section>
