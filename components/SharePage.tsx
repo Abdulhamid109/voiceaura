@@ -113,17 +113,30 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         }, node);
     };
 
-    const createPeerConnection = () => {
+    const createPeerConnection = async() => {
         if (peerConnectionRef.current) {
             return peerConnectionRef.current;
         }
         console.log("Creating the new peer connectionn");
+        const response = await fetch('/api/turn-credentials',{
+            cache:"no-store"
+        });
+        if(!response.ok){
+            throw new Error("Unable to fetch TURN Creds");
+        }
+        const {iceServers} = await response.json();
+        // const pc = new RTCPeerConnection({
+        //     iceServers: [
+        //         {
+        //             urls: "stun:stun.l.google.com:19302"
+        //         }
+        //     ]
+        // });
         const pc = new RTCPeerConnection({
-            iceServers: [
-                {
-                    urls: "stun:stun.l.google.com:19302"
-                }
-            ]
+            iceServers,
+            iceTransportPolicy:"relay",
+            bundlePolicy:"max-bundle",
+            rtcpMuxPolicy:'require'
         });
         console.log("Creating the new peer connectionn2");
 
@@ -138,6 +151,10 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             if (!event.candidate) {
                 console.log("Ice -candidates ->" + event.candidate);
                 return;
+            }
+
+            if(event.candidate.type==="relay"){
+                console.log("CLOUDFLARE TURN RELAY STARTED......")
             }
 
             socketRef.current?.emit(
@@ -433,7 +450,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                     try {
                         console.log("Peer joined:", peerId);
                         peerIdRef.current = peerId;
-                        const pc = createPeerConnection();
+                        const pc = await createPeerConnection();
                         const channel = pc.createDataChannel("file-transfer");
                         setUpDataChannel(channel);
                         const offer = await pc.createOffer();
@@ -454,7 +471,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
                         peerIdRef.current = from;
 
-                        const pc = createPeerConnection();
+                        const pc = await createPeerConnection();
 
                         await pc.setRemoteDescription(
                             new RTCSessionDescription(Offer)
