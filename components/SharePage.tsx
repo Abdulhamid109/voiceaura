@@ -16,14 +16,18 @@ import {
     File
 } from "lucide-react";
 
+const CHUNK_SIZE = 256 * 1024;             // per network message
+const READ_SIZE = 4 * 1024 * 1024;         // read from disk in big blocks
+const WRITE_SIZE = 4 * 1024 * 1024;        // write to disk in big blocks
+const LOW_WATER_MARK = 1024 * 1024;        // 1 MB
+const HIGH_WATER_MARK = 8 * 1024 * 1024;   // 8 MB
+const UI_INTERVAL = 200;                   // ms between progress updates
+
+// Kept outside the component so the React purity lint does not flag it.
+const getTime = () => performance.now();
+
 
 const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
-    // const CHUNK_SIZE = 64 * 1024;
-    // const LOW_WATER_MARK = 256 * 1024;
-    // const HIGH_WATER_MARK = 1024 * 1024;
-    const CHUNK_SIZE = 128 * 1024;       // 128 KB
-    const LOW_WATER_MARK = 1024 * 1024;  // 1 MB
-    const HIGH_WATER_MARK = 4 * 1024 * 1024; // 4 MB
     const shareUrl = `${window.location.origin}/share/${room}/${roomid}`;
     // const shareUrl = `$10.182.11.15/share/${room}/${roomid}`;
     const [fileName, setFileName] = useState<string>('');
@@ -38,12 +42,15 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     const dataChannelRef = useRef<RTCDataChannel | null>(null);
 
     const writerRef = useRef<FileSystemWritableFileStream | null>(null);
-    const incommingRef = useRef(null);
+    const incommingRef = useRef<any>(null);
     const writerQueueRef = useRef<Promise<void>>(Promise.resolve());
-    const acceptFileRef = useRef<() => void | null>(null);
-    const [incomingFile, setIncomingFile] = useState(null);
+    const acceptFileRef = useRef<(() => void) | null>(null);
+    const [incomingFile, setIncomingFile] = useState<any>(null);
     const [transferProgress, setTransferProgress] = useState<number | null>(null);
     const receivedBytesRef = useRef(0);
+    const pendingRef = useRef<ArrayBuffer[]>([]);
+    const pendingBytesRef = useRef(0);
+    const lastUiRef = useRef(0);
 
 
     const setUpDataChannel = (channel: RTCDataChannel) => {
@@ -64,7 +71,6 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         };
 
         channel.onmessage = (event) => {
-            console.log("Message received:", event.data);
             IncomingData(event);
         };
     }
@@ -79,8 +85,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
     const handleURLCopy = async () => {
         try {
-            const URL = `${window.location.origin}/share/${room}/${roomid}`;
-            await navigator.clipboard.writeText(URL);
+            await navigator.clipboard.writeText(shareUrl);
             setCopyStatus(true);
             toast.add({
                 title: "Copied!",
@@ -116,11 +121,25 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         }, node);
     };
 
+    const logRoute = async (pc: RTCPeerConnection) => {
+        const stats: any = await pc.getStats();
+        stats.forEach((r: any) => {
+            if (r.type === "candidate-pair" && r.nominated && r.state === "succeeded") {
+                console.log(
+                    "Route:",
+                    stats.get(r.localCandidateId)?.candidateType,
+                    "->",
+                    stats.get(r.remoteCandidateId)?.candidateType,
+                    "RTT:", r.currentRoundTripTime
+                );
+            }
+        });
+    }
+
     const createPeerConnection = async () => {
         if (peerConnectionRef.current) {
             return peerConnectionRef.current;
         }
-        console.log("Creating the new peer connectionn");
         const response = await fetch('/api/turn-credentials', {
             cache: "no-store"
         });
@@ -128,37 +147,21 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             throw new Error("Unable to fetch TURN Creds");
         }
         const { iceServers } = await response.json();
-        // const pc = new RTCPeerConnection({
-        //     iceServers: [
-        //         {
-        //             urls: "stun:stun.l.google.com:19302"
-        //         }
-        //     ]
-        // });
         const pc = new RTCPeerConnection({
             iceServers,
             iceTransportPolicy: "all",
             bundlePolicy: "max-bundle",
             rtcpMuxPolicy: 'require'
         });
-        console.log("Creating the new peer connectionn2");
 
         peerConnectionRef.current = pc;
         pc.ondatachannel = (event) => {
             console.log("Incomming data channel received");
-            const channel = event.channel;
-            setUpDataChannel(channel);
+            setUpDataChannel(event.channel);
         }
 
         pc.onicecandidate = (event) => {
-            if (!event.candidate) {
-                console.log("Ice -candidates ->" + event.candidate);
-                return;
-            }
-
-            if (event.candidate.type === "relay") {
-                console.log("CLOUDFLARE TURN RELAY STARTED......")
-            }
+            if (!event.candidate) return;
 
             socketRef.current?.emit(
                 'webrtc-ice-candidates',
@@ -167,14 +170,14 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                     candidate: event.candidate.toJSON()
                 }
             )
-
-
-
         };
 
         pc.onconnectionstatechange = () => {
             console.log("Connection status -> ", pc.connectionState);
             setStatus(pc.connectionState);
+            if (pc.connectionState === "connected") {
+                setTimeout(() => logRoute(pc), 1000);
+            }
         }
 
         pc.oniceconnectionstatechange = () => {
@@ -255,37 +258,36 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
             await accepted;
 
+            const maxSize = peerConnectionRef.current?.sctp?.maxMessageSize || 64 * 1024;
+            const chunkSize = Math.min(CHUNK_SIZE, maxSize);
             let offset = 0;
-            // setTransferProgress(0); 
+            let lastUi = 0;
 
             while (offset < file.size) {
-                await waitForLowBuffer(channel);
+                const block = await file.slice(offset, offset + READ_SIZE).arrayBuffer();
 
-                const chunk = file.slice(
-                    offset,
-                    offset + CHUNK_SIZE
-                );
+                for (let i = 0; i < block.byteLength; i += chunkSize) {
+                    await waitForLowBuffer(channel);
 
-                const buffer = await chunk.arrayBuffer();
+                    if (channel.readyState !== "open") {
+                        throw new Error("Connection disconnected!");
+                    }
 
-                if (channel.readyState !== "open") {
-                    throw new Error("Connection disconnected!");
+                    const chunk = new Uint8Array(block, i, Math.min(chunkSize, block.byteLength - i));
+                    channel.send(chunk);
+                    offset += chunk.byteLength;
+
+                    if (getTime() - lastUi > UI_INTERVAL) {
+                        lastUi = getTime();
+                        const sent = offset - channel.bufferedAmount;
+                        setTransferProgress((Math.max(sent, 0) / file.size) * 100);
+                    }
                 }
-                channel.send(buffer);
-                offset += buffer.byteLength;
-
-                const progress = (offset / file.size) * 100;
-                console.log("Progress -> " + progress.toFixed(2) + "%");
-                const sent = offset - channel.bufferedAmount;
-                setTransferProgress((Math.max(sent, 0) / file.size) * 100);
             }
-            // setTransferProgress(100); 
-            await waitForLowBuffer(channel);
 
             channel.send(JSON.stringify({
                 type: "file-end"
             }));
-            setTransferProgress(null);
 
         } catch (error) {
             console.error("Something went wrong -> " + error);
@@ -293,9 +295,24 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         }
     }
 
-    const IncomingData = async (event: MessageEvent) => {
-        // const channel = dataChannelRef.current;
+    // Writes the collected chunks to disk as one block.
+    const flushPending = () => {
+        if (!pendingBytesRef.current) return;
+        const blob = new Blob(pendingRef.current);
+        pendingRef.current = [];
+        pendingBytesRef.current = 0;
 
+        writerQueueRef.current = writerQueueRef.current.then(async () => {
+            if (!writerRef.current) {
+                throw new Error("File writer not available");
+            }
+            await writerRef.current.write(blob);
+        });
+        // finishFile still sees the failure when it awaits the queue
+        writerQueueRef.current.catch((err) => console.error("Write failed:", err));
+    };
+
+    const IncomingData = async (event: MessageEvent) => {
         if (typeof event.data === "string") {
             const message = JSON.parse(event.data);
 
@@ -303,12 +320,11 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                 case "file-start":
                     incommingRef.current = message;
                     setIncomingFile(message);
-
                     console.log("Incomming file -> " + message.name);
                     break;
 
                 case "file-accept":
-                    acceptFileRef?.current?.();
+                    acceptFileRef.current?.();
                     acceptFileRef.current = null;
                     break;
 
@@ -324,23 +340,17 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             }
         } else {
             const buffer = event.data as ArrayBuffer;
+            pendingRef.current.push(buffer);
+            pendingBytesRef.current += buffer.byteLength;
+            receivedBytesRef.current += buffer.byteLength;
 
-            writerQueueRef.current = writerQueueRef.current.then(async () => {
-                if (!writerRef.current) {
-                    throw new Error("File writer not available");
-                }
+            if (pendingBytesRef.current >= WRITE_SIZE) flushPending();
 
-                await writerRef.current.write(buffer);
-                receivedBytesRef.current += buffer.byteLength;
-                const total = incommingRef.current?.size ?? 0;
-                if (total > 0) {
-                    setTransferProgress((receivedBytesRef.current / total) * 100);
-                }
-            })
-                .catch((err) => {
-                    console.error("Write failed:", err);
-                    throw err;
-                })
+            const total = incommingRef.current?.size ?? 0;
+            if (total > 0 && getTime() - lastUiRef.current > UI_INTERVAL) {
+                lastUiRef.current = getTime();
+                setTransferProgress((receivedBytesRef.current / total) * 100);
+            }
         }
     }
 
@@ -348,17 +358,15 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         const channel = dataChannelRef.current;
 
         try {
-            // Wait until all received chunks are written.
+            // Write the last partial block, then wait for all writes.
+            flushPending();
             await writerQueueRef.current;
 
-            // Close the file.
             await writerRef.current?.close();
             writerRef.current = null;
 
-            // Clear incoming file information.
             setIncomingFile(null);
 
-            // Update progress.
             setTransferProgress(100);
             setTimeout(() => setTransferProgress(null), 2000);
 
@@ -395,6 +403,8 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             writerRef.current = writable;
             writerQueueRef.current = Promise.resolve();
             receivedBytesRef.current = 0;
+            pendingRef.current = [];
+            pendingBytesRef.current = 0;
             setTransferProgress(0);
             channel.send(JSON.stringify({
                 type: "file-accept"
@@ -404,7 +414,6 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                 title: "File accepted",
                 timeout: 5000
             });
-            console.log("Ready to receive file!");
         } catch (error) {
             console.log("File transfer failed " + error);
             toast.add({
@@ -415,17 +424,12 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
     }
 
     const IncomingFiletranferCancel = () => {
-        try {
-            setIncomingFile(null);
-            console.log("file-transfer terminated");
-            // channel.close();
-            toast.add({
-                title: "File transfer cancelled",
-                timeout: 5000
-            })
-        } catch (error) {
-            console.log("something went wrong -> " + error);
-        }
+        setIncomingFile(null);
+        console.log("file-transfer terminated");
+        toast.add({
+            title: "File transfer cancelled",
+            timeout: 5000
+        })
     }
 
     useEffect(() => {
@@ -446,7 +450,6 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
                 socket.on("room-joined", (data) => {
                     console.log("Joined room:", data);
-                    // setRoomID(data.roomID);
                 });
 
                 socket.on("notify-peers", async ({ peerId }) => {
@@ -539,16 +542,21 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                     peerIdRef.current = null;
                     pendingCandidatesRef.current = [];
 
+                    // Discard a half-received file.
+                    writerRef.current?.abort().catch(() => { });
+                    writerRef.current = null;
+                    pendingRef.current = [];
+                    pendingBytesRef.current = 0;
+
                     setStatus("Other participant disconnected");
-                    setTransferProgress(100);
-                    setTimeout(() => setTransferProgress(null), 2000);
+                    setIncomingFile(null);
+                    setTransferProgress(null);
                 });
 
                 socket.on("error-message", (message) => {
                     console.error("Server:", message);
                 });
 
-                // STEP 4: Connect only after microphone and listeners are ready
                 socket.connect();
 
             } catch (error) {
@@ -566,12 +574,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
             socketRef.current = null;
 
             // Close WebRTC connection
-            const pc = peerConnectionRef.current;
-
-            if (pc && typeof pc.close === "function") {
-                pc.close();
-            }
-
+            peerConnectionRef.current?.close();
             peerConnectionRef.current = null;
 
             peerIdRef.current = null;
@@ -640,8 +643,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                             className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-11 px-3 sm:px-4"
                             title="Convert your file into a shareable link"
                         >
-                            <span className="hidden sm:inline">Publish</span>
-                            <span className="sm:hidden">Publish</span>
+                            Publish
                         </Button>
 
                         <Drawer swipeDirection="down">
