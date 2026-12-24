@@ -134,7 +134,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
         // });
         const pc = new RTCPeerConnection({
             iceServers,
-            iceTransportPolicy:"relay",
+            iceTransportPolicy:"all",
             bundlePolicy:"max-bundle",
             rtcpMuxPolicy:'require'
         });
