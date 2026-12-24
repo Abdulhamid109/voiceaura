@@ -162,6 +162,7 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
 
         pc.onicecandidate = (event) => {
             if (!event.candidate) return;
+            if (event.candidate) console.log("Candidate:", event.candidate.type, event.candidate.protocol, event.candidate.address);
 
             socketRef.current?.emit(
                 'webrtc-ice-candidates',
