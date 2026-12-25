@@ -53,7 +53,6 @@ const Page = () => {
 
     
 return (
-    uidCheck ? (
         <Suspense>
             <main className="min-h-screen w-full text-white overflow-x-hidden">
                 <Navbar />
@@ -316,13 +315,6 @@ return (
                 </div>
             </main>
         </Suspense>
-    ) : (
-        <div className="min-h-screen bg-zinc-950 flex justify-center items-center px-5 text-center text-zinc-400">
-            <p className="text-base sm:text-lg font-semibold">
-                No data found with this associated ID.
-            </p>
-        </div>
-    )
 )
 
 }
