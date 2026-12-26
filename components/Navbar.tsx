@@ -50,7 +50,7 @@ const Navbar = () => {
             <nav className='relative z-50 flex justify-between items-center gap-2 p-5 mx-3 my-5 sm:m-10 rounded-full bg-white/10 backdrop-blur-2xl border-white/10 shadow-2xl shadow-black/20'>
 
                 <Link
-                    href={"/dashboard"}
+                    href={cookieStatus?"/dashboard":"/"}
                     className='bg-linear-to-br from-blue-500 to-red-900 text-transparent bg-clip-text text-xl font-bold shrink-0'
                     onClick={() => setMenuOpen(false)}
                 >
