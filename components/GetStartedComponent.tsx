@@ -55,7 +55,6 @@ const GetStartedComponent = () => {
         <main className="min-h-screen overflow-hidden bg-[#08090d] text-white">
             <Navbar />
 
-            {/* Background effects */}
             <div className="pointer-events-none fixed inset-0 overflow-hidden">
                 <div className="absolute -left-40 top-20 h-96 w-96 rounded-full bg-blue-600/10 blur-[130px]" />
                 <div className="absolute -right-40 top-[35%] h-96 w-96 rounded-full bg-purple-600/10 blur-[130px]" />
@@ -277,6 +276,67 @@ const GetStartedComponent = () => {
                         </div>
                     </div>
                 </section>
+
+
+                {/* SUPPORTED LANGUAGES */}
+                <section className="mx-auto max-w-7xl px-5 py-20 sm:px-8">
+                    <div className="mx-auto mb-12 max-w-2xl text-center">
+                        <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-400">
+                            Breaking language barriers
+                        </p>
+
+                        <h2 className="mt-4 text-3xl font-bold tracking-tight sm:text-5xl">
+                            Communicate across{" "}
+                            <span className="text-blue-400">13 languages.</span>
+                        </h2>
+
+                        <p className="mt-5 text-sm leading-7 text-zinc-400 sm:text-base">
+                            Choose your preferred language and let Voiceaura help you
+                            communicate naturally with people around the world.
+                        </p>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+                        {[
+                            { label: "English", value: "en" },
+                            { label: "Hindi", value: "hi" },
+                            { label: "Spanish", value: "es" },
+                            { label: "Portuguese", value: "pt" },
+                            { label: "French", value: "fr" },
+                            { label: "German", value: "de" },
+                            { label: "Italian", value: "it" },
+                            { label: "Russian", value: "ru" },
+                            { label: "Chinese (Mandarin)", value: "zh" },
+                            { label: "Japanese", value: "ja" },
+                            { label: "Korean", value: "ko" },
+                            { label: "Indonesian", value: "id" },
+                            { label: "Vietnamese", value: "vi" },
+                        ].map((language) => (
+                            <div
+                                key={language.value}
+                                className="group flex items-center gap-3 rounded-2xl border border-zinc-800 bg-zinc-900/40 p-4 transition duration-300 hover:-translate-y-1 hover:border-blue-500/40 hover:bg-blue-500/5"
+                            >
+                                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-500/10 text-blue-400 transition group-hover:bg-blue-500/20">
+                                    <Languages size={19} />
+                                </div>
+
+                                <div className="min-w-0">
+                                    <p className="truncate text-sm font-semibold text-zinc-200">
+                                        {language.label}
+                                    </p>
+                                    <p className="mt-0.5 text-xs uppercase tracking-wider text-zinc-600">
+                                        {language.value}
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <p className="mt-7 text-center text-xs text-zinc-600">
+                        13 supported languages · More possibilities for global communication
+                    </p>
+                </section>
+
 
                 {/* FREE DEMO */}
                 <section className="mx-auto max-w-7xl px-5 py-12 sm:px-8">
