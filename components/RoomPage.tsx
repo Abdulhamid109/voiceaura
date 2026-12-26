@@ -199,15 +199,15 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
             console.log("Translation connection established!");
             toast.add({
-                title:"Translation started...",
-                timeout:2000
+                title: "Translation started...",
+                timeout: 2000
             })
 
 
         } catch (error) {
             console.log("Something went wrong -> " + error);
             stopTranslation();
-        } 
+        }
     }
 
     const stopTranslation = () => {
@@ -240,10 +240,17 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     // };
 
 
-    const createPeerConnection = () => {
+    const createPeerConnection = async () => {
         if (peerConnectionRef.current) {
             return peerConnectionRef.current;
         }
+        const response = await fetch('/api/turn-credentials', {
+            cache: "no-store"
+        });
+        if (!response.ok) {
+            throw new Error("Unable to fetch TURN Creds");
+        }
+        const { iceServers } = await response.json();
 
         const localStream = localMediaStreamRef.current;
         if (!localStream) {
@@ -253,11 +260,10 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
         console.log("Creating the new peer connection");
 
         const pc = new RTCPeerConnection({
-            iceServers: [
-                {
-                    urls: "stun:stun.l.google.com:19302"
-                }
-            ]
+            iceServers,
+            iceTransportPolicy: "all",
+            bundlePolicy: "max-bundle",
+            rtcpMuxPolicy: 'require'
         });
 
         peerConnectionRef.current = pc;
@@ -490,7 +496,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         peerIdRef.current = peerId;
 
                         setPeerPresent(true);
-                        const pc = createPeerConnection();
+                        const pc = await createPeerConnection();
 
                         const offer = await pc.createOffer();
                         await pc.setLocalDescription(offer);
@@ -510,7 +516,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
                         peerIdRef.current = from;
                         setPeerPresent(true);
-                        const pc = createPeerConnection();
+                        const pc = await createPeerConnection();
 
                         await pc.setRemoteDescription(
                             new RTCSessionDescription(Offer)
@@ -800,7 +806,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         className="px-8 py-3"
                         onClick={startScreenSharing}
                     >
-                        <Share/>
+                        <Share />
                     </Button>
                     <Button
                         className="px-8 py-3"
@@ -837,35 +843,35 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                     </Dialog>
 
                     {
-                        translationStatus?<Button onClick={stopTranslation}>
-                        Stop Translation
-                    </Button>
-                        :<Dialog>
-                        <DialogTrigger> <Button  title='Realtime translation' >Start Translation</Button> </DialogTrigger>
-                        <DialogContent>
-                            <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
-                            <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
-                            <section>
-                                <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
-                                    <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
-                                    <SelectContent>
-                                        <SelectGroup>
-                                            <SelectLabel>Languages</SelectLabel>
-                                            {
-                                                languages.map((lang) => (
-                                                    <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
-                                                ))
-                                            }
-                                        </SelectGroup>
-                                    </SelectContent>
-                                </Select>
-                            </section>
-                            <Button onClick={startTranslation}>Start Translation</Button>
-                        </DialogContent>
-                    </Dialog>
+                        translationStatus ? <Button onClick={stopTranslation}>
+                            Stop Translation
+                        </Button>
+                            : <Dialog>
+                                <DialogTrigger> <Button title='Realtime translation' >Start Translation</Button> </DialogTrigger>
+                                <DialogContent>
+                                    <DialogTitle><p className='text-center'>Choose the language for your audio translation.</p></DialogTitle>
+                                    <DialogDescription><p className='text-center text-cyan-500 animate-pulse text-[12px] '>AI based Translation feature is in beta phase and can make mistakes</p></DialogDescription>
+                                    <section>
+                                        <Select items={languages} value={traggetedLang} onValueChange={settraggetedLang}>
+                                            <SelectTrigger className="w-full"> <SelectValue /></SelectTrigger>
+                                            <SelectContent>
+                                                <SelectGroup>
+                                                    <SelectLabel>Languages</SelectLabel>
+                                                    {
+                                                        languages.map((lang) => (
+                                                            <SelectItem key={lang.value} value={lang.value}>{lang.label}</SelectItem>
+                                                        ))
+                                                    }
+                                                </SelectGroup>
+                                            </SelectContent>
+                                        </Select>
+                                    </section>
+                                    <Button onClick={startTranslation}>Start Translation</Button>
+                                </DialogContent>
+                            </Dialog>
                     }
 
-                    
+
 
                 </section>
 

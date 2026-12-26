@@ -200,11 +200,18 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
         { label: "Vietnamese", value: "vi" },
     ]
 
-    const createPeerConnection = () => {
+    const createPeerConnection = async () => {
         try {
             if (peerConnectionRef.current) {
                 return peerConnectionRef.current;
             }
+            const response = await fetch('/api/turn-credentials', {
+                cache: "no-store"
+            });
+            if (!response.ok) {
+                throw new Error("Unable to fetch TURN Creds");
+            }
+            const { iceServers } = await response.json();
 
             const lMediaStream = localMediaStreamRef.current;
             if (!lMediaStream) {
@@ -213,12 +220,10 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
 
             console.log("Creating a new peerconnection")
             const pc = new RTCPeerConnection({
-                iceServers: [
-                    {
-                        urls: "stun:stun.l.google.com:19302"
-                    },
-
-                ]
+                iceServers,
+                iceTransportPolicy: "all",
+                bundlePolicy: "max-bundle",
+                rtcpMuxPolicy: 'require'
             });
 
             peerConnectionRef.current = pc;
@@ -340,7 +345,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                     console.log("Participant Joined -> " + peerId);
                     peerIdRef.current = peerId;
                     //setting the participant status of comming(true)
-                    const pc = createPeerConnection();
+                    const pc = await createPeerConnection();
                     const offer = await pc.createOffer();
 
                     await pc.setLocalDescription(offer);
@@ -356,7 +361,7 @@ const VideoCallPage = ({ room, roomid }: { room: string, roomid: string }) => {
                         console.log("Recived the offer from:" + from);
                         peerIdRef.current = from;
                         // setting the participant status (true)
-                        const pc = createPeerConnection();
+                        const pc = await createPeerConnection();
                         await pc.setRemoteDescription(Offer);
                         await flusingPendingIceCandidates();
 

@@ -5,7 +5,7 @@ import { Check, Copy, Send, X } from 'lucide-react'
 import { toast } from './ui/toast'
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerTrigger } from './ui/drawer'
 import { FacebookShareButton, FacebookIcon, XShareButton, XIcon, WhatsappShareButton, WhatsappIcon, FacebookMessengerShareButton, FacebookMessengerIcon, ThreadsShareButton, ThreadsIcon, EmailShareButton, EmailIcon } from "react-share";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog'
+import { Dialog, DialogClose, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from './ui/dialog'
 import QrCreator from 'qr-creator';
 import { Socket } from 'socket.io-client'
 import { createSocket } from '@/utils/socket'
@@ -640,12 +640,21 @@ const SharePage = ({ room, roomid }: { room: string, roomid: string }) => {
                             </DialogContent>
                         </Dialog>
 
-                        <Button
+                        <Dialog>
+                            <DialogTrigger><Button
                             className="bg-blue-600 hover:bg-blue-700 text-white rounded-xl h-11 px-3 sm:px-4"
                             title="Convert your file into a shareable link"
                         >
                             Publish
-                        </Button>
+                        </Button></DialogTrigger>
+                        <DialogContent>
+                            <h2 className='text-center text-xl'>Create the shareable links for your files/documents</h2>
+                            <p className='text-center text-[12px] text-red-400 animate-pulse'>Feature will be rolled out!!</p>
+                            <DialogClose>
+                                <Button>Close</Button>
+                            </DialogClose>
+                        </DialogContent>
+                        </Dialog>
 
                         <Drawer swipeDirection="down">
                             <DrawerTrigger>
