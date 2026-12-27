@@ -35,7 +35,7 @@ export async function POST(request:NextRequest){
             return NextResponse.json(
                 {
                     success: false,
-                    message: "Too many signup attempts. Please try again later.",
+                    error: "Too many signup attempts. Please try again later.",
                 },
                 {
                     status: 429,

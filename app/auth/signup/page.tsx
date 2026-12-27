@@ -24,17 +24,17 @@ const Page = () => {
     const [bottonStatus,setbottonStatus] = useState<boolean>(false);
     const router = useRouter();
 
-    const onSignupSubmit = async(e:React.SubmitEvent) =>{
+    const onSignupSubmit = async(e:React.SubmitEvent<HTMLFormElement>) =>{
         e.preventDefault();
         setLoader(true);
         try {
             const response = await fetch(
-                 "/api/auth/signup",
+                 "/api/auth/pre-signup",
                  {
                     method:"POST",
                     body:JSON.stringify({
-                        "fName":data.fName,
-                        "email":data.email.toLowerCase(),
+                        "name":data.fName,
+                        "email":data.email.toLowerCase().trim(),
                         "password":data.password
                     })
                  }
@@ -46,7 +46,13 @@ const Page = () => {
                 return ;
             }
             if(response.status===200){
-                router.push("/auth/login");
+                const localEmailStorage = localStorage.setItem('email',data.email.trim().toLowerCase());
+                setData({
+                    email:"",
+                    password:"",
+                    fName:""
+                })
+                router.push("/auth/confirmEmail");
             }
         } catch (error) {
             console.log("Error -> "+error);

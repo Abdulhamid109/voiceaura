@@ -2,7 +2,11 @@
 import Navbar from '@/components/Navbar'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
+import { Spinner } from '@/components/ui/spinner'
+import { toast } from '@/components/ui/toast'
+import { DialogDescription } from '@base-ui/react'
 import { PersonStanding } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 
 
@@ -14,7 +18,10 @@ const Page = () => {
     const [loading, setLoading] = useState<boolean>(false);
     const [editProfileLoader, setEditProfileLoader] = useState<boolean>(false);
     const [draftName,setDraftName] = useState<string>('');
-const [open, setOpen] = useState(false);
+    const [open, setOpen] = useState<boolean>(false);
+    const [deleteLoader,setDeleteLoader] = useState<boolean>(false);
+    const [dOpen,setDOpen] = useState<boolean>(false);
+    const router = useRouter();
 
 
     useEffect(() => {
@@ -87,6 +94,36 @@ const [open, setOpen] = useState(false);
         // setUpdateError('');
     }
 };
+
+    const deleteUserData = async()=>{
+        setDeleteLoader(true);
+        setDOpen(true);
+        try {
+            const response = await fetch('/api/auth/delete-account',{
+                method:"DELETE",
+                headers:{"Content-Type":'application/json'}
+            });
+            const resbody = await response.json();
+            if(!response.ok){
+                toast.add({title:resbody.error || "Something went wrong"});
+                setDeleteLoader(false);
+                setDOpen(true);
+                return;
+            }
+
+            if(response.status===200){
+                setDOpen(false);
+                router.push("/")
+            }
+
+        } catch (error) {
+            console.log(error);
+            toast.add({title:"Something went wrong",timeout:2000});
+            setDeleteLoader(false);
+        } finally{
+            setDeleteLoader(false);
+        }
+    }
     
 return (
     <main className="min-h-screen w-full bg-zinc-950 text-white overflow-x-hidden">
@@ -241,13 +278,28 @@ return (
                                 </DialogContent>
                             </Dialog>
 
-                            {/* Change Password */}
-                            <Button
+                            <Dialog>
+                                <DialogTrigger><Button
                                 variant="outline"
-                                className="w-full h-12 rounded-xl border-zinc-700 bg-zinc-800 hover:bg-zinc-700 text-white"
+                                className="w-full h-12 rounded-xl border-red-700 bg-red-800 hover:bg-red-700 text-white"
                             >
-                                Change Password
-                            </Button>
+                                Delete Account
+                            </Button></DialogTrigger>
+                            <DialogContent>
+                                <DialogTitle><h1 className='text-center'>Are You sure you want delete?</h1></DialogTitle>
+                                <section className='flex flex-col justify-center items-center'>
+                                    <h3 className='text-start text-red-500 p-3'><span className='font-bold'>Note:</span> Once confirmed all your data assocaited to this account will be terminated immediately</h3>
+                                    <div className='flex justify-between items-center w-full gap-2'>
+                                        <DialogClose className="w-1/2"><Button className="w-full">Cancel</Button></DialogClose>
+                                        {
+                                            deleteLoader?<Button disabled className="w-1/2 disabled:cursor-not-allowed flex justify-center items-center">
+                                                <Spinner/>
+                                            </Button>:<Button onClick={deleteUserData} className="w-1/2 bg-red-500 text-white">Delete</Button>
+                                        }
+                                    </div>
+                                </section>
+                            </DialogContent>
+                            </Dialog>
                         </div>
                     </section>
                 </div>
@@ -255,7 +307,7 @@ return (
 
             {/* Footer */}
             <footer className="text-center mt-8 text-xs text-zinc-600">
-                Voiceaura · Account Management
+                Voiceaura · Account Management 
             </footer>
         </div>
     </main>
