@@ -791,7 +791,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
                         >
                             <div className="rounded-md p-3 bg-linear-to-l from-gray-500 to-green-700">
                                 <h1 className="md:text-7xl text-3xl p-5 bg-linear-to-t from-blue-600 to-blue-900 rounded-full">
-                                    Andrew
+                                    Participant
                                 </h1>
                             </div>
                         </motion.div>

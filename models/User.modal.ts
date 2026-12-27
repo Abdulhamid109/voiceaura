@@ -5,8 +5,12 @@ const UserSchema = new Schema(
     fName: { type: String },
     email: { type: String, required: true, unique: true, lowercase: true, trim: true },
     password: { type: String, required: true },
+    freeDemo :{
+      timeSpend:{type:Number},
+      expired:{type:Boolean},
+    }
   },
-  { timestamps: true } // replaces your createdAt/updatedAt and keeps updatedAt current
+  { timestamps: true }
 );
 
 export type IUser = InferSchemaType<typeof UserSchema>;

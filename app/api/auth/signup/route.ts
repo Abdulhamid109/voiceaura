@@ -2,34 +2,26 @@ import { connect } from "@/dbconfig/dbConfigurations";
 import user from "@/models/User.modal";
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcrypt";
+import { redisClient } from "@/utils/redis";
 
 
-connect();
+interface Data{
+    name:string;
+    email:string;
+    password:string;
+}
 
 export async function POST(request:NextRequest){
+    await connect();
     try {
-        const {fName,email,password} = await request.json();
-        if(!fName || !email || !password){
-            return NextResponse.json(
-                {error:"Empty values"},
-                {status:404}
-            )
-        }
+        const {email} = await request.json();
+        const Data:string = await redisClient.getex(`${email}-Data`);
 
-        const userAvailiblity = await user.findOne({email});
-        if(userAvailiblity){
-            return NextResponse.json(
-                {error:"Account already exists"},
-                {status:401}
-            )
-        }
-        const salt = await bcrypt.genSalt(10);
-        const hashedPassword = await bcrypt.hash(password,salt);
-
+        const signUpData:Data = JSON.parse(Data);
         const newUser = new user({
-            fName,
-            email,
-            password:hashedPassword
+            fName:signUpData.name,
+            email:signUpData.email,
+            password:signUpData.password
         });
 
         const savedUser = await newUser.save();
