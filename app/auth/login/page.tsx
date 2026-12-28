@@ -1,6 +1,6 @@
 "use client"
 import Link from 'next/link'
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useRouter } from 'next/navigation';
 import { toast } from '@/components/ui/toast';
@@ -16,6 +16,7 @@ const Page = () => {
         email:"",
         password:""
     });
+
 
     const [error,setError] = useState<string>("");
     const [button,setbuttonStatus] = useState<boolean>(false);
@@ -103,7 +104,7 @@ const Page = () => {
                         aria-label={passwordVisibilyt ? "hide password" : "Show password"}>{passwordVisibilyt ? <Eye /> : <EyeOff />}</button>
 
                 </div>
-                <Link className='text-end w-full text-[14px] mt-1 text-red-600' href={"/auth/forget-password"}>forget Password?</Link>
+                <Link className='text-end w-full text-[14px] mt-1 text-red-600' onClick={()=>{setData({email:"",password:""})}} href={"/auth/forget-password"}>forget Password?</Link>
                 <label>{error}</label>
                 {
                     loader ?

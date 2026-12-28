@@ -111,12 +111,7 @@ const Page = () => {
                     <label className='text-center p-1 text-red-500'>{error}</label>
                 </div>
 
-                <p className="text-center text-sm text-zinc-500">
-                    Didn't receive the code?{" "}
-                    <button className="font-medium text-blue-400 hover:text-blue-300 transition">
-                        Resend OTP
-                    </button>
-                </p>
+                
 
             </div>
         </section>

@@ -11,6 +11,7 @@ export default function Page() {
     const [email, setEmail] = useState<string>('');
     const router = useRouter();
     const [loader, setLoader] = useState<boolean>(false);
+    const [rLoader, setRLoader] = useState<boolean>(false);
 
 
 
@@ -92,6 +93,38 @@ export default function Page() {
             setLoader(false);
         }
     }
+
+    const resendOTP = async () =>{
+        setRLoader(true);
+        try {
+            const storedEmail = localStorage.getItem('email')
+            const response = await fetch("/api/auth/resend-email",{
+                method:"POST",
+                body:JSON.stringify({
+                    email:storedEmail,
+                    reason:"password"
+                }),
+                headers:{
+                    "Content-Type":'application/json'
+                }
+            });
+            const resbody = await response.json();
+            if(!response.ok){
+                toast.add({title:resbody.error||"Something went wrong",timeout:2000});
+                setRLoader(false);
+                return;
+            }
+            if(response.status===200){
+                setOTP("");
+                toast.add({title:"OTP Sent successfully",timeout:2000})
+            }
+        } catch (error) {
+            console.log("Something went wrong"+error);
+            setRLoader(false);
+        } finally{
+            setRLoader(false);
+        }
+    }
     return (
         <section className="flex min-h-screen flex-col items-center justify-center px-5 bg-[#08090d]">
             <div className="w-full max-w-sm flex flex-col gap-5">
@@ -134,8 +167,8 @@ export default function Page() {
 
                 <p className="text-center text-sm text-zinc-500">
                     Didn't receive the code?{" "}
-                    <button className="font-medium text-blue-400 hover:text-blue-300 transition">
-                        Resend OTP
+                    <button disabled={rLoader} onClick={resendOTP} className="font-medium text-blue-400 hover:text-blue-300 transition">
+                        {rLoader?<Spinner/>:"Resend OTP"}
                     </button>
                 </p>
 

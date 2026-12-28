@@ -10,13 +10,15 @@ import { NextRequest, NextResponse } from "next/server";
 export async function POST(request: NextRequest) {
     await connect();
     try {
-        const { email } = await request.json();
+        const { email,reason } = await request.json();
         if (!email) {
             return NextResponse.json(
                 { error: "Kindly fill the email" },
                 { status: 404 }
             )
         }
+
+        
 
         const userCheck = await user.findOne({ email });
         if (!userCheck) {
@@ -32,7 +34,7 @@ export async function POST(request: NextRequest) {
             from: "voiceaura auth <auth@voiceaura.co.in>",
             to: email,
             subject: "Your VoiceAura verification code",
-            react: AuthEmailTemplate({ email, OTP, reason: "password" })
+            react: AuthEmailTemplate({ email, OTP, reason: reason===""?"password":"signup" })
         });
 
         console.log("Data -> " + data);
