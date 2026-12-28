@@ -48,6 +48,10 @@ const Page = () => {
             }
 
             if(response.status==200){
+                setData({
+                    email:"",
+                    password:""
+                })
                 router.push(`/dashboard`);
             }
         } catch (error) {
@@ -99,7 +103,7 @@ const Page = () => {
                         aria-label={passwordVisibilyt ? "hide password" : "Show password"}>{passwordVisibilyt ? <Eye /> : <EyeOff />}</button>
 
                 </div>
-                <Link className='text-end w-full text-[14px] mt-1 text-red-600' href={"#"}>forget Password</Link>
+                <Link className='text-end w-full text-[14px] mt-1 text-red-600' href={"/auth/forget-password"}>forget Password?</Link>
                 <label>{error}</label>
                 {
                     loader ?

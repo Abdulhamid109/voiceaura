@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
         return NextResponse.json(
             { success: true, message: "OTP sent successfully" },
             { status: 200 }
-        )
+        );
     } catch (error) {
         return NextResponse.json(
             { error: "Internal server error -> " + error },

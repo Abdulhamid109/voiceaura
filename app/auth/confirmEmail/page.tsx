@@ -19,17 +19,18 @@ export default function Page() {
         const checkAuthToken = async () => {
             try {
                 const localStorageData = localStorage.getItem('email');
-                setEmail(localStorageData);
                 if (!localStorageData) {
                     router.push("/");
+                    return;
                 }
+                setEmail(localStorageData);
 
             } catch (error) {
                 console.log("Something went wrong while fetching the auth token!" + error);
             }
         }
         checkAuthToken();
-    }, []);
+    }, [router]);
 
     // const validateOTP = async () => {
     //     setLoader(true);
@@ -82,6 +83,7 @@ export default function Page() {
                 return;
             }
             toast.add({ title: "Account created successfully" });
+            localStorage.removeItem('email');
             router.push("/auth/login");
         } catch (error) {
             console.log("Something went wrong while creating the account -> " + error);
