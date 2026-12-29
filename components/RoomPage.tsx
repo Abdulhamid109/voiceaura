@@ -32,6 +32,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const micSenderRef = useRef<RTCRtpSender | null>(null);
 
 
+
     const router = useRouter();
 
     // ICE candidates may arrive before the remote description.
@@ -42,6 +43,141 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     const translationPCRef = useRef<RTCPeerConnection | null>(null);
     const translationMicRef = useRef<MediaStream | null>(null);
 
+
+    const [elapsedTime, setElapsedTime] = useState(0);
+
+    const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
+    const startTimeRef = useRef<number | null>(null);
+    const remainingTimeRef = useRef(0);
+    const getNow = () => Date.now();
+    const StartTimer = async (): Promise<boolean> => {
+        if (startTimeRef.current !== null) return true;
+
+        try {
+            const response = await fetch("/api/t-usage", {
+                method: "GET",
+                cache: "no-store",
+            });
+
+            if (!response.ok) {
+                toast.add({
+                    title: "Unable to verify your free credits",
+                    timeout: 3000,
+                });
+                return false;
+            }
+
+            const resbody = await response.json();
+
+            // Supports either top-level or nested usage response
+            const usage = resbody.data ?? resbody.freeDemo ?? resbody;
+
+            const totalTime = Number(usage.TotalTime ?? 150);
+            const timeSpend = Number(usage.timeSpend ?? 0);
+
+            const remaining = Number(
+                usage.remainingTime ?? Math.max(0, totalTime - timeSpend)
+            );
+
+            if (resbody.expired || usage.expired || remaining <= 0) {
+                toast.add({
+                    title: "Your free translation credits have expired",
+                    timeout: 3000,
+                });
+                return false;
+            }
+
+            remainingTimeRef.current = remaining;
+            setElapsedTime(0);
+
+            // Start counting only after successful allowance verification
+            const startedAt = getNow();
+            startTimeRef.current = startedAt;
+
+            intervalRef.current = setInterval(() => {
+                const elapsed = Math.floor((getNow() - startedAt) / 1000);
+
+                setElapsedTime(elapsed);
+
+                // Automatically stop translation at the free usage limit
+                if (elapsed >= remainingTimeRef.current) {
+                    void stopTranslation();
+
+                    toast.add({
+                        title: "Free translation limit reached",
+                        timeout: 4000,
+                        description: "Your call will continue, but translation has stopped.",
+                    });
+                }
+            }, 250);
+
+            return true;
+
+        } catch (error) {
+            console.error("Usage verification failed:", error);
+
+            toast.add({
+                title: "Could not verify translation usage",
+                timeout: 3000,
+            });
+
+            return false;
+        }
+    };
+
+
+    const stopTranslationTimer = async () => {
+        const startedAt = startTimeRef.current;
+
+        // Already stopped or never started
+        if (startedAt === null) return;
+
+        // Clear the timer immediately to prevent duplicate saves
+        startTimeRef.current = null;
+
+        if (intervalRef.current) {
+            clearInterval(intervalRef.current);
+            intervalRef.current = null;
+        }
+
+        const actualElapsed = Math.floor((Date.now() - startedAt) / 1000);
+
+        // Never charge more than the user's remaining allowance
+        const elapsedTime = Math.min(
+            actualElapsed,
+            remainingTimeRef.current
+        );
+
+        setElapsedTime(elapsedTime);
+
+        if (elapsedTime <= 0) return;
+
+        try {
+            const response = await fetch("/api/update-usage", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({ elapsedTime }),
+                keepalive: true,
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error ?? "Unable to update usage");
+            }
+
+            if (data.limitReached) {
+                console.log("Free demo limit reached!");
+            }
+
+            console.log("Translation usage saved:", elapsedTime);
+
+        } catch (error) {
+            console.error("Failed to save translation usage:", error);
+        }
+    };
     const startTranslation = async () => {
         if (!peerConnectionRef.current) {
             toast.add({ title: "Connect to a peer first", timeout: 5000 });
@@ -198,10 +334,20 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
             });
 
             console.log("Translation connection established!");
+            const timerStarted = await StartTimer();
+
+            if (!timerStarted) {
+                stopTranslation();
+                return;
+            }
+
+
             toast.add({
                 title: "Translation started...",
                 timeout: 2000
-            })
+            });
+
+
 
 
         } catch (error) {
@@ -211,6 +357,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
     }
 
     const stopTranslation = () => {
+        void stopTranslationTimer();
         translationPCRef.current?.close();
         translationPCRef.current = null;
 
@@ -642,6 +789,7 @@ const RoomPage = ({ room, userid }: { room: string, userid: string }) => {
 
     const endCall = () => {
         // Notify the other peer
+        void stopTranslationTimer();
         socketRef.current?.emit("leave-room");
 
 
