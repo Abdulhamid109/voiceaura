@@ -1,0 +1,75 @@
+
+# Voiceaura
+
+> One World. One Conversation.
+
+Voiceaura is an intelligent communication platform focused on
+real-time multilingual communication and voice translation.
+
+Website: https://voiceaura.co.in
+
+## About Voiceaura
+
+Voiceaura aims to make language barriers disappear by allowing
+people who speak different languages to communicate through
+real-time translated voice conversations.
+
+The platform focuses on making multilingual communication
+feel natural, accessible, and seamless.
+
+## Core Features
+
+### Real-Time Voice Translation
+- Real-time translation during voice conversations.
+- Supports communication between speakers of different languages.
+- Designed to reduce language barriers during live calls.
+- Translation is integrated into the calling experience.
+
+### Voice Communication
+- Browser-based voice calling.
+- Peer-to-peer WebRTC communication architecture.
+- Real-time audio communication.
+
+### File Sharing
+- Peer-to-peer file sharing.
+- Browser-based file transfer.
+- Designed for direct communication between connected users.
+
+## Supported Languages
+
+Voiceaura currently supports the following language options:
+
+- English
+- Hindi
+- Spanish
+- Portuguese
+- French
+- German
+- Italian
+- Russian
+- Chinese (Mandarin)
+- Japanese
+- Korean
+- Indonesian
+- Vietnamese
+
+## Official Pages
+
+- Homepage: https://voiceaura.co.in/
+- About: https://voiceaura.co.in/about
+- Services: https://voiceaura.co.in/services
+- Privacy Policy: https://voiceaura.co.in/privacy
+
+## Brand Identity
+
+- Brand: Voiceaura
+- Tagline: One World. One Conversation.
+- Category: Communication Technology
+- Primary focus: Real-time multilingual voice communication
+
+## Important Information
+
+Use https://voiceaura.co.in as the canonical website.
+
+For accurate information about current features, availability,
+and platform capabilities, refer to the official website.
