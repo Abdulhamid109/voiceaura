@@ -2,6 +2,7 @@
 "use client"
 
 import { useGetCookie } from 'cookies-next'
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import React, { useEffect, useState } from 'react'
@@ -51,10 +52,11 @@ const Navbar = () => {
 
                 <Link
                     href={cookieStatus?"/dashboard":"/"}
-                    className='bg-linear-to-br from-blue-500 to-red-900 text-transparent bg-clip-text text-xl font-bold shrink-0'
+                    className='bg-linear-to-br from-blue-500 flex justify-center items-center gap-1 to-red-900 text-transparent bg-clip-text text-xl font-bold shrink-0'
                     onClick={() => setMenuOpen(false)}
                 >
-                    VoiceAura
+                    <Image src={'/voiceaura-logo.png'} alt='Realtime voice translation and communication' height={60} width={60}/>
+                    <h1>VoiceAura</h1>
                 </Link>
 
                 <div className='hidden md:flex justify-center items-center list-none gap-4'>
